@@ -153,7 +153,8 @@ TRUNCATE hole is closed.
 32 tables, **all 32 with RLS enabled**, 33 policies, 3 private storage buckets,
 4 seeded network providers, 9 migrations in history.
 
-Ten of those tables are OG VOICE (migration 006) and hold 0 rows — the schema is
+Eleven of those tables are OG VOICE — 10 from migration 006 plus `voice_positions`
+from 008 — and hold 0 rows. The schema is
 live, no voice data exists yet. Migration 007 followed immediately, because
 applying 006 exposed a defect this audit had missed: see
 [What applying the voice schema revealed](SECURITY.md#what-applying-the-voice-schema-revealed).
@@ -167,7 +168,7 @@ wrong about the future — a static test cannot see an inherited ACL.
 ### Web application — IMPLEMENTED AND TESTED
 
 `npm run lint` (0 warnings), `npm run typecheck` (exit 0), `npm run test`
-(**733 tests passing**: 381 shared + 352 web), `next build` (exit 0; 26 API
+(**749 tests passing**: 381 shared + 368 web), `next build` (exit 0; 26 API
 routes, 25 pages). Also verified from a clean extraction of the distributed ZIP:
 `npm ci` then all four gates again, all green.
 
@@ -538,7 +539,7 @@ approximated by manifest checks.
 | Item | Status | Notes |
 | --- | --- | --- |
 | Additive, idempotent migrations | IMPLEMENTED AND TESTED | 001–009 applied to the live project; original four tables preserved; CI guard fails any migration that drops them. |
-| RLS on every table | IMPLEMENTED AND TESTED | 29/29 enabled; verified by query. |
+| RLS on every table | IMPLEMENTED AND TESTED | **32/32** enabled; re-measured against `pg_class.relrowsecurity`. (This row said 29/29, which predated migration 009.) |
 | No RLS-bypassing privilege for untrusted roles | IMPLEMENTED AND TESTED | 0 of 32 tables expose TRUNCATE/REFERENCES/TRIGGER to `anon`/`authenticated`; default ACL altered by 007 so new tables cannot re-inherit them. |
 | Owner isolation | IMPLEMENTED AND TESTED | 16/16 probe checks. |
 | Foreign keys and indexes | IMPLEMENTED AND TESTED | FKs verified present; 6 performance indexes created. |
@@ -553,13 +554,48 @@ approximated by manifest checks.
 
 | Item | Status |
 | --- | --- |
-| Dashboard, Servers, Create Server, server detail with 8 panels, Devices, Networking, Backups, Console, Settings | IMPLEMENTED, NOT TESTED in a browser against the live DB |
+| Dashboard, Servers, Create Server, server detail with 9 panels (Controls, Console, Settings, Files, Add-ons, Backups, Versions, Networking, Voice), Devices, Networking, Backups, Console, Settings | IMPLEMENTED, NOT TESTED in a browser against the live DB |
 | Requested nav: Worlds, SMP Studio, Performance, Players, Add-ons (top level), Templates, Events, Diagnostics | **NOT IMPLEMENTED** — no such pages |
 | Loading / error / empty states, confirmation dialogs | IMPLEMENTED, NOT TESTED |
 | Real-time updates | PARTIALLY IMPLEMENTED — polling, not realtime subscriptions |
 | **No dead buttons** | IMPLEMENTED AND TESTED (by construction) — controls are either functional, disabled with an explanation, or absent. No placeholder routes were added for unbuilt features, which is why the nav is shorter than §26 requests. |
 
 ---
+
+## OG VOICE
+
+Proximity voice chat for hosted Bedrock servers. This section was missing from the
+inventory entirely — the headings ran from §24 to §26 with no voice entry — even
+though 11 live tables, 9 API routes and 145 unit tests existed. It is written
+here without a § number on purpose: the voice code cites §12 for verification
+codes and §13 for owner controls, while the heading above labels §12–§16 as SMP
+Studio, Feature Registry, Lifesteal Studio, Balancing and Presets. Those two
+numbering schemes cannot both be right, and the original specification is not in
+this repository, so resolving it here would mean inventing a mapping. The conflict
+is recorded instead. **Someone with the spec should renumber one side.**
+
+| Item | Status | Notes |
+| --- | --- | --- |
+| Per-server voice configuration (mode, range, falloff, push-to-talk, participants) | IMPLEMENTED AND TESTED | `voice_server_configs`; range 4–512 and falloff `>0 ≤1` rejected rather than clamped; `voice-validation.test.ts` (89 tests) |
+| Proximity routing: gain, range cutoff, fade, deafen, individual mute, group override | IMPLEMENTED AND TESTED | `computeAudibleSpeakers` — a pure function, so exhaustively testable. 97 tests in `voice.test.ts`, 38 in `voice-proximity.test.ts` |
+| Dimension separation | IMPLEMENTED AND TESTED | Different dimensions are never audible at any distance |
+| A stale or unknown position is never audible | IMPLEMENTED AND TESTED | `POSITION_FRESHNESS_MS` 10 s, checked in both directions for clock skew. Never-reported and future-dated positions are excluded |
+| Verification-code pairing | IMPLEMENTED AND TESTED | 8 characters from a 31-symbol alphabet (~39.9 bits), 120 s TTL, 5 attempts, stored as SHA-256 only. Replay is rejected before expiry is reported; every failure is 401 and no message leaks a code or hash |
+| LiveKit token: room and identity **derived, never accepted** | IMPLEMENTED AND TESTED | `oghost-<server-uuid>` / `p-<session-uuid>`; `canPublishData` and `canUpdateOwnMetadata` always false; TTL may shorten, never lengthen |
+| Publish capability follows the device-reported permission state | IMPLEMENTED AND TESTED | `canPublishForState` — true for exactly 3 of the 10 states. `mic_muted` keeps the capability because muted means "not sending", not "forbidden" |
+| Voice provisioned when a server is created | IMPLEMENTED AND TESTED | `POST /api/servers` calls `provisionVoiceForServer`. Best-effort: a missing SFU must not refuse a Minecraft server, but the outcome is returned verbatim rather than implied. Guarded by `voice-wiring.test.ts`, which was mutation-checked — gating creation on `voice.ready` fails it |
+| Owner Voice tab (settings, players, add-on state, events) | IMPLEMENTED, NOT TESTED in a browser | `VoicePanel.tsx`. Offers only the fields the owner schema accepts; renders another player's microphone permission as read-only status; shows an unprobed capability as "unknown", not "no" |
+| Recording and audio storage | NOT IMPLEMENTED — deliberately | Both flags default false, no API field can change them, and no audio bucket exists. The dashboard displays them so an owner sees the state rather than assuming it |
+| The Bedrock add-on that reports identity and position | **NOT IMPLEMENTED** | The install mechanism is real: `addon_install` is in the command vocabulary, routed in `CommandDispatcher`, and `AddonInstaller` compiles and unit-tests. What does not exist is the voice behaviour pack artifact. Without it, proximity mode has no positions and nobody is audible — `global` mode is the fallback that works without it |
+| Companion app (joins the SFU, captures the microphone) | **NOT IMPLEMENTED** | Link 7 of the chain. Nothing exists; `micActive` therefore has no real source yet |
+| Real two-way audio, measured latency, NAT traversal and TURN behaviour | BLOCKED BY EXTERNAL DEPENDENCY | Needs a live SFU, a microphone and a real network. No audio has ever been carried |
+
+Composition of this section, for the summary tally below: **8** IMPLEMENTED AND
+TESTED, **1** IMPLEMENTED NOT TESTED, **3** NOT IMPLEMENTED, **1** BLOCKED BY
+EXTERNAL DEPENDENCY.
+
+The full chain from a world to audible voice — all nine links, with what exists
+and what does not — is in [docs/VOICE-ARCHITECTURE.md](VOICE-ARCHITECTURE.md).
 
 ## Multi-engine and multi-device hosting (prompt 06)
 
@@ -669,9 +705,18 @@ attributable to the multi-engine work described in the previous section — it h
 not been rewritten to absorb a later change. Two rows (path-traversal protection
 and backup creation) moved from NOT TESTED to TESTED (unit) for a different
 reason: the agent suite ran for the first time. That is +2 and −2 against the
-totals, not against prompt 06. Test totals are current: **862 passing** — 733
-TypeScript (381 shared, 352 web) plus **129 C# agent tests** — across 9 applied
+totals, not against prompt 06. Test totals are current: **878 passing** — 749
+TypeScript (381 shared, 368 web) plus **129 C# agent tests** — across 9 applied
 migrations and 32 tables.
+
+The OG VOICE section above was added after this tally, so its 13 rows are **not**
+folded into the counts in the table. Folding them in would mean re-tallying every
+row in the document, and the naive way to do that mis-counts: a status label also
+appears inside Notes cells and inside the vocabulary table, so a pattern match
+returns numbers that do not correspond to rows. Rather than publish a figure
+produced that way, the composition of the new section is stated where it is
+written: 8 IMPLEMENTED AND TESTED, 1 IMPLEMENTED NOT TESTED, 3 NOT IMPLEMENTED,
+1 BLOCKED BY EXTERNAL DEPENDENCY.
 
 The two numbers that matter most:
 

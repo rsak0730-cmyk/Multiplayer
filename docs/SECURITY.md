@@ -349,15 +349,16 @@ to end. The rows further down the table separate the two.
 | Cross-account write attempts | Same probe: INSERT/UPDATE/DELETE refused with `permission denied` | **YES** |
 | TRUNCATE (an RLS-bypassing operation) refused to untrusted roles | Same probe, check 11 | **YES** |
 | Views enforce RLS rather than bypassing it | Same probe: `node_status_view` → 1 row for B, `server_overview_view` → 0 | **YES** |
-| Role privileges are minimal (`authenticated` read-only, `anon` catalogue only) | `has_table_privilege` across all 29 public tables | **YES** |
+| Role privileges are minimal (`authenticated` read-only, `anon` catalogue only) | `has_table_privilege` across all **32** public tables (re-measured; this row previously said 29, which predated migration 009) | **YES** |
 | No table grants TRUNCATE/REFERENCES/TRIGGER to `anon` or `authenticated` | `has_table_privilege` sweep after migration 009 — **0 of 32 exposed** | **YES** |
 | Default ACL cannot re-grant them to tables created later | `pg_default_acl` → `anon=m, authenticated=rm` | **YES** |
 | Schema state: 32 tables, all RLS-enabled, 33 policies | `pg_class` / `pg_policies` query | **YES** |
-| Voice schema matches the repository migration exactly | 10 tables, 43 constraints, 10 table comments, 8 column comments, 4 triggers, 4 policies, 22 indexes | **YES** |
-| Voice credential tables unreachable from a browser session | 6 tables: `anon`/`authenticated` hold no privilege at all, and have no RLS policy | **YES** |
+| Voice schema matches the repository migration exactly | 11 tables — the name set is identical to migrations 006/008 — all RLS-enabled, 68 constraints, 24 indexes, 11 table comments, 10 column comments, 4 triggers, 4 policies | **YES** |
+| Voice credential tables unreachable from a browser session | 7 of the 11 voice tables have **no RLS policy at all**, so RLS default-deny refuses every row: `voice_verification_codes` (hashes only), `voice_device_sessions` (token hashes), `voice_player_links`, `voice_positions`, `voice_connection_events`, `voice_group_members`, `voice_player_preferences`. `voice_positions` additionally has every privilege revoked from `anon` and `authenticated`. The other 4 tables carry exactly one owner-scoped policy each (`auth.uid() = owner_id`). | **YES** |
 | Additive, idempotent migrations preserve the original four tables | Applied 001–009 to the live project; all four preserved and still empty | **YES** |
 | Voice proximity, dimension separation, permission and quality logic | vitest — 97 tests | **YES — all pass** |
-| Web/shared validation, allowlist mirror, CGNAT mirror, version discovery | vitest — 733 tests | **YES — all pass** |
+| Owner voice UI cannot exceed the owner schema, and server creation cannot be gated on voice readiness | vitest source guard — 16 tests in `voice-wiring.test.ts`. Mutation-checked: gating creation on `!voice.ready` fails one, and adding a `mic_permission_state` field to the panel's PATCH body fails two | **YES — all pass** |
+| Web/shared validation, allowlist mirror, CGNAT mirror, version discovery | vitest — 749 tests | **YES — all pass** |
 | Lint, typecheck, production build | `next lint` (0 warnings), `tsc --noEmit`, `next build` | **YES** |
 | Command allowlist rejects shell and accepts Bedrock commands | xUnit `CommandAllowlistTests` — 35 cases | **YES — all pass in CI** |
 | Path confinement and traversal rejection | xUnit `PathConfinementTests` — 21 cases | **YES — all pass in CI** |
@@ -372,6 +373,30 @@ to end. The rows further down the table separate the two.
 | Backup → restore round trip on a live server | Needs Windows + BDS | **NO** |
 | Update → rollback round trip on a live server | Needs Windows + BDS | **NO** |
 | Playit UDP tunnel with a current Bedrock client | Needs a Playit account + binary + Windows | **NO** |
+
+### What re-measuring the voice schema corrected
+
+Three numbers in the table above were wrong, and re-querying the live catalog is
+what found them — the same lesson as the default-ACL defect below.
+
+- The voice schema has **11** tables, not 10, and 68 constraints / 24 indexes
+  rather than 43 / 22. The substantive claim survived: the set of table names in
+  the live database is identical to the set created by migrations 006 and 008.
+- "29 public tables" predated migration 009. The count is 32, all RLS-enabled.
+- The claim that six voice credential tables hold **no privilege at all** for
+  `anon`/`authenticated` was false. Ten of the eleven carry `authenticated`
+  SELECT, inherited from the project default ACL — the same mechanism migration
+  007 had to close for TRUNCATE. Only `voice_positions` is fully revoked.
+
+That last one matters, and it is not a hole. A granted SELECT against a table
+with RLS enabled and **no policy** returns nothing, because RLS denies by
+default: the grant is inert. So seven voice tables really are unreachable from a
+browser session, six of them by policy absence alone and `voice_positions` by
+both belts. But "unreachable because RLS denies it" and "unreachable because no
+privilege exists" are different guarantees, and the weaker one should not be
+described as the stronger. If a policy were ever added to one of those six tables
+without also revoking the inherited SELECT, the grant would stop being inert —
+which is exactly the failure mode migration 007 exists to prevent.
 
 ### What the RLS probe changed
 
