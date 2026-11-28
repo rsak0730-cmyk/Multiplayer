@@ -21,6 +21,7 @@ import {
   AlertCircle,
   Info,
   Trash2,
+  Mic,
 } from 'lucide-react';
 import { StatusDot, statusToDot } from '@/components/ui/StatusDot';
 import { Badge } from '@/components/ui/Badge';
@@ -32,6 +33,7 @@ import { AddonsPanel } from '@/components/servers/panels/AddonsPanel';
 import { BackupsPanel } from '@/components/servers/panels/BackupsPanel';
 import { VersionsPanel } from '@/components/servers/panels/VersionsPanel';
 import { NetworkingPanel } from '@/components/servers/panels/NetworkingPanel';
+import { VoicePanel } from '@/components/servers/panels/VoicePanel';
 
 export type TabKey =
   | 'controls'
@@ -41,7 +43,8 @@ export type TabKey =
   | 'addons'
   | 'backups'
   | 'versions'
-  | 'networking';
+  | 'networking'
+  | 'voice';
 
 const TABS: Array<{ key: TabKey; label: string; icon: React.ComponentType<{ className?: string }> }> = [
   { key: 'controls', label: 'Controls', icon: Play },
@@ -52,6 +55,7 @@ const TABS: Array<{ key: TabKey; label: string; icon: React.ComponentType<{ clas
   { key: 'backups', label: 'Backups', icon: DatabaseBackup },
   { key: 'versions', label: 'Versions', icon: RefreshCw },
   { key: 'networking', label: 'Networking', icon: Globe2 },
+  { key: 'voice', label: 'Voice', icon: Mic },
 ];
 
 export interface ServerDetail {
@@ -302,6 +306,7 @@ export function ServerDetailClient({
         {tab === 'networking' ? (
           <NetworkingPanel server={server} node={node} onChanged={refresh} />
         ) : null}
+        {tab === 'voice' ? <VoicePanel serverId={server.id} /> : null}
       </div>
 
       {/* Danger zone */}

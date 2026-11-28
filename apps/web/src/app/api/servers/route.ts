@@ -6,6 +6,7 @@ import { checkRateLimit, rateLimitResponse } from '@/lib/rate-limit';
 import { auditLog, clientIp } from '@/lib/audit';
 import { ENGINE_ID_VALUES, isValidServerName, isValidWorldName } from '@oghost/shared';
 import { engineInstallCommand, resolveEngineForNode } from '@/lib/servers/engine-selection';
+import { provisionVoiceForServer, logVoiceEvent } from '@/lib/api/voice-context';
 import { z } from 'zod';
 
 export const runtime = 'nodejs';
@@ -211,6 +212,25 @@ export async function POST(request: Request) {
     );
   }
 
+  // Voice is provisioned here because `provisionVoiceForServer` documents itself
+  // as "called on server creation and again from the dashboard", and because an
+  // owner who turns voice on later should find the configuration row already
+  // present with §3's defaults rather than a half-created service.
+  //
+  // Deliberately best-effort. Voice depends on a LiveKit deployment this panel
+  // does not control, so a missing SFU must not fail server creation — the
+  // Minecraft server is the product and voice is an addition to it. What it must
+  // not do is stay silent: the outcome is returned to the client verbatim so the
+  // UI reports what actually happened instead of implying voice is ready.
+  const voice = await provisionVoiceForServer({ serverId: server.id, ownerId: user!.id });
+  if (voice.roomCreated) {
+    await logVoiceEvent({
+      serverId: server.id,
+      eventType: 'service_restarted',
+      detail: { reason: 'room_provisioned', trigger: 'server_created' },
+    });
+  }
+
   // Ask the node to install the engine for this server. If the node is offline the
   // command stays pending and runs when it reconnects.
   await admin.from('node_commands').insert({
@@ -253,6 +273,16 @@ export async function POST(request: Request) {
         edition: selection.gameType,
         official: selection.engine.official,
         caveats: selection.caveats,
+      },
+      // Reported, not assumed: `ready` is false when no voice server is configured
+      // on this deployment, and `status` carries the reason in the operator's own
+      // words so the Creation Studio can show it at the moment of creation.
+      voice: {
+        ready: voice.ready,
+        status: voice.status,
+        config_created: voice.configCreated,
+        room_created: voice.roomCreated,
+        room_name: voice.roomName,
       },
     },
     { status: 201 },

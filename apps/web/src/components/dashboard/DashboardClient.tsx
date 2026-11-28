@@ -9,12 +9,6 @@ import { ActivityFeed } from '@/components/dashboard/ActivityFeed';
 import { ServerActivityList } from '@/components/dashboard/ServerActivityList';
 import { Badge } from '@/components/ui/Badge';
 
-interface DashboardData {
-  nodes: never[];
-  servers: never[];
-  events: never[];
-}
-
 export function DashboardClient({
   email,
   totals,
