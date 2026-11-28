@@ -261,7 +261,7 @@ CSP headers, unsigned agent binary, no virus scanning, no per-server quotas).
 | | |
 | --- | --- |
 | **Node machine** | Windows 10/11, x64 or arm64. 6 GB RAM and 500 GB disk are enough for 10 players |
-| **Website** | Node 20+, a Supabase project, a Vercel account |
+| **Website** | Node 22+ (LTS), a Supabase project, a Vercel account |
 | **Minecraft** | Bedrock Edition client to actually play. Java Edition is **not** supported — this is Bedrock-only, using official BDS |
 | **Cost** | Zero. No paid service is required; Playit's free tier is the default suggestion for CGNAT connections |
 
