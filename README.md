@@ -103,7 +103,7 @@ Full detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 ## Repository layout
 
 ```
-apps/web/                     Next.js 14 panel + 26 API routes (the control plane)
+apps/web/                     Next.js 15 panel + 26 API routes (the control plane)
 packages/shared/              TS contracts shared by web and agent tooling
 services/windows-agent/       C# .NET 8 agent that runs on your Windows PC
   src/OGHost.Agent/           the agent itself

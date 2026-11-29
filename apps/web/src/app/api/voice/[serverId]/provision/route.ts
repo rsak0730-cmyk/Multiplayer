@@ -16,12 +16,12 @@ export const runtime = 'nodejs';
  * voice server is configured, the room is not created and `ready` is false with
  * an explanation — §3 forbids pretending the integration installed.
  */
-export async function POST(request: Request, { params }: { params: { serverId: string } }) {
-  if (!checkRateLimit(`voice-provision:${params.serverId}`)) {
+export async function POST(request: Request, { params }: { params: Promise<{ serverId: string }> }) {
+  if (!checkRateLimit(`voice-provision:${(await params).serverId}`)) {
     return rateLimitResponse();
   }
 
-  const loaded = await requireVoiceOwnerContext(params.serverId);
+  const loaded = await requireVoiceOwnerContext((await params).serverId);
   if ('error' in loaded) return loaded.error;
 
   const result = await provisionVoiceForServer({

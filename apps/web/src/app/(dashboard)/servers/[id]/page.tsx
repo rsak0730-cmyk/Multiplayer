@@ -4,8 +4,8 @@ import { ServerDetailClient } from '@/components/servers/ServerDetailClient';
 
 export const dynamic = 'force-dynamic';
 
-export default async function ServerDetailPage({ params }: { params: { id: string } }) {
-  const supabase = createClient();
+export default async function ServerDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -14,7 +14,7 @@ export default async function ServerDetailPage({ params }: { params: { id: strin
   const { data: server } = await supabase
     .from('servers')
     .select('*')
-    .eq('id', params.id)
+    .eq('id', (await params).id)
     .maybeSingle();
   if (!server) notFound();
 

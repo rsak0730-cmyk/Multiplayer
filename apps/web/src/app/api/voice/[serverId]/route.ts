@@ -27,8 +27,8 @@ export const runtime = 'nodejs';
  * disconnect a session, but cannot make a player's microphone active. The
  * absence of a field is the enforcement, not a comment.
  */
-export async function GET(_request: Request, { params }: { params: { serverId: string } }) {
-  const loaded = await requireVoiceOwnerContext(params.serverId);
+export async function GET(_request: Request, { params }: { params: Promise<{ serverId: string }> }) {
+  const loaded = await requireVoiceOwnerContext((await params).serverId);
   if ('error' in loaded) return loaded.error;
   const { ctx, config, room } = loaded;
 
@@ -38,16 +38,16 @@ export async function GET(_request: Request, { params }: { params: { serverId: s
 
   const [{ data: sessions }, { data: links }, { data: health }, { data: recentEvents }, { data: groups }] =
     await Promise.all([
-      admin.from('voice_device_sessions').select('*').eq('server_id', params.serverId),
-      admin.from('voice_player_links').select('*').eq('server_id', params.serverId).is('revoked_at', null),
-      admin.from('voice_service_health').select('*').eq('server_id', params.serverId).maybeSingle(),
+      admin.from('voice_device_sessions').select('*').eq('server_id', (await params).serverId),
+      admin.from('voice_player_links').select('*').eq('server_id', (await params).serverId).is('revoked_at', null),
+      admin.from('voice_service_health').select('*').eq('server_id', (await params).serverId).maybeSingle(),
       admin
         .from('voice_connection_events')
         .select('event_type, detail, created_at')
-        .eq('server_id', params.serverId)
+        .eq('server_id', (await params).serverId)
         .order('created_at', { ascending: false })
         .limit(50),
-      admin.from('voice_groups').select('*').eq('server_id', params.serverId).is('disbanded_at', null),
+      admin.from('voice_groups').select('*').eq('server_id', (await params).serverId).is('disbanded_at', null),
     ]);
 
   const rows = (sessions ?? []) as VoiceSessionRow[];
@@ -177,12 +177,12 @@ export async function GET(_request: Request, { params }: { params: { serverId: s
   });
 }
 
-export async function PATCH(request: Request, { params }: { params: { serverId: string } }) {
-  if (!checkRateLimit(`voice-config:${params.serverId}`)) {
+export async function PATCH(request: Request, { params }: { params: Promise<{ serverId: string }> }) {
+  if (!checkRateLimit(`voice-config:${(await params).serverId}`)) {
     return rateLimitResponse();
   }
 
-  const loaded = await requireVoiceOwnerContext(params.serverId);
+  const loaded = await requireVoiceOwnerContext((await params).serverId);
   if ('error' in loaded) return loaded.error;
   const { config } = loaded;
 
@@ -203,7 +203,7 @@ export async function PATCH(request: Request, { params }: { params: { serverId: 
   const { error } = await admin
     .from('voice_server_configs')
     .update({ ...changes, updated_at: new Date().toISOString() })
-    .eq('server_id', params.serverId);
+    .eq('server_id', (await params).serverId);
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
@@ -211,21 +211,21 @@ export async function PATCH(request: Request, { params }: { params: { serverId: 
   // One event per meaningful change, so the audit trail says what actually moved.
   if (changes.enabled !== undefined && changes.enabled !== config?.enabled) {
     await logVoiceEvent({
-      serverId: params.serverId,
+      serverId: (await params).serverId,
       eventType: changes.enabled ? 'voice_enabled' : 'voice_disabled',
       detail: { by: 'owner' },
     });
   }
   if (changes.mode !== undefined && changes.mode !== config?.mode) {
     await logVoiceEvent({
-      serverId: params.serverId,
+      serverId: (await params).serverId,
       eventType: 'mode_changed',
       detail: { from: config?.mode ?? null, to: changes.mode },
     });
   }
   if (changes.voice_range !== undefined && changes.voice_range !== config?.voice_range) {
     await logVoiceEvent({
-      serverId: params.serverId,
+      serverId: (await params).serverId,
       eventType: 'range_changed',
       detail: { from: config?.voice_range ?? null, to: changes.voice_range },
     });

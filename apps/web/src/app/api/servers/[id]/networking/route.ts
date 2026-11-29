@@ -35,12 +35,12 @@ const bodySchema = z.object({
  *   status "unknown"   -> nothing established. No address is shown at all.
  * We never invent an IP address or a port.
  */
-export async function GET(_request: Request, { params }: { params: { id: string } }) {
-  const loaded = await loadServerContext(params.id);
+export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const loaded = await loadServerContext((await params).id);
   if ('error' in loaded) return loaded.error;
   const { ctx } = loaded;
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const [{ data: endpoints }, { data: settings }, { data: providers }] = await Promise.all([
     supabase
       .from('network_endpoints')
@@ -72,11 +72,11 @@ export async function GET(_request: Request, { params }: { params: { id: string 
   });
 }
 
-export async function POST(request: Request, { params }: { params: { id: string } }) {
+export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   if (!checkRateLimit(`networking:${clientIp(request) ?? 'unknown'}`)) {
     return rateLimitResponse();
   }
-  const loaded = await loadServerContext(params.id);
+  const loaded = await loadServerContext((await params).id);
   if ('error' in loaded) return loaded.error;
   const { ctx } = loaded;
 

@@ -5,7 +5,7 @@ import crypto from 'node:crypto';
 
 /** Require an authenticated user; returns user or a 401 response. */
 export async function requireUser() {
-  const supabase = createClient();
+  const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();

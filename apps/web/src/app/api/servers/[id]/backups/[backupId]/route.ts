@@ -7,7 +7,7 @@ import { NODE_COMMANDS } from '@oghost/shared';
 
 export const runtime = 'nodejs';
 
-type Params = { params: { id: string; backupId: string } };
+type Params = { params: Promise<{ id: string; backupId: string }> };
 
 /**
  * POST   /api/servers/:id/backups/:backupId — { action: 'restore' }
@@ -17,7 +17,7 @@ export async function POST(request: Request, { params }: Params) {
   if (!checkRateLimit(`backup-restore:${clientIp(request) ?? 'unknown'}`)) {
     return rateLimitResponse();
   }
-  const loaded = await loadServerContext(params.id);
+  const loaded = await loadServerContext((await params).id);
   if ('error' in loaded) return loaded.error;
   const { ctx } = loaded;
 
@@ -47,7 +47,7 @@ export async function POST(request: Request, { params }: Params) {
   const { data: backup } = await admin
     .from('server_backups')
     .select('*')
-    .eq('id', params.backupId)
+    .eq('id', (await params).backupId)
     .eq('server_id', ctx.server.id)
     .maybeSingle();
   if (!backup) {
@@ -92,7 +92,7 @@ export async function DELETE(request: Request, { params }: Params) {
   if (!checkRateLimit(`backup-delete:${clientIp(request) ?? 'unknown'}`)) {
     return rateLimitResponse();
   }
-  const loaded = await loadServerContext(params.id);
+  const loaded = await loadServerContext((await params).id);
   if ('error' in loaded) return loaded.error;
   const { ctx } = loaded;
 
@@ -100,7 +100,7 @@ export async function DELETE(request: Request, { params }: Params) {
   const { data: backup } = await admin
     .from('server_backups')
     .select('*')
-    .eq('id', params.backupId)
+    .eq('id', (await params).backupId)
     .eq('server_id', ctx.server.id)
     .maybeSingle();
   if (!backup) {

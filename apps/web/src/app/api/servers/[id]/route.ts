@@ -11,15 +11,15 @@ export const runtime = 'nodejs';
  * GET    /api/servers/:id — server detail (+ node, config, endpoint, backups, versions)
  * DELETE /api/servers/:id — delete the server record and tell the node to remove it
  */
-export async function GET(_request: Request, { params }: { params: { id: string } }) {
+export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { user, error } = await requireUser();
   if (error) return error;
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data: server, error: serverError } = await supabase
     .from('servers')
     .select('*')
-    .eq('id', params.id)
+    .eq('id', (await params).id)
     .maybeSingle();
   if (serverError || !server) {
     return NextResponse.json({ error: 'Server not found' }, { status: 404 });
@@ -77,18 +77,18 @@ export async function GET(_request: Request, { params }: { params: { id: string 
   });
 }
 
-export async function DELETE(request: Request, { params }: { params: { id: string } }) {
+export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
   if (!checkRateLimit(`server-delete:${clientIp(request) ?? 'unknown'}`)) {
     return rateLimitResponse();
   }
   const { user, error } = await requireUser();
   if (error) return error;
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data: server } = await supabase
     .from('servers')
     .select('*')
-    .eq('id', params.id)
+    .eq('id', (await params).id)
     .maybeSingle();
   if (!server) {
     return NextResponse.json({ error: 'Server not found' }, { status: 404 });

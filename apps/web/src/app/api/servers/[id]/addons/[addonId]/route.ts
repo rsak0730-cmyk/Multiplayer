@@ -7,7 +7,7 @@ import { NODE_COMMANDS } from '@oghost/shared';
 
 export const runtime = 'nodejs';
 
-type Params = { params: { id: string; addonId: string } };
+type Params = { params: Promise<{ id: string; addonId: string }> };
 
 /**
  * POST   /api/servers/:id/addons/:addonId — install the uploaded add-on on the node
@@ -17,7 +17,7 @@ export async function POST(request: Request, { params }: Params) {
   if (!checkRateLimit(`addon-install:${clientIp(request) ?? 'unknown'}`)) {
     return rateLimitResponse();
   }
-  const loaded = await loadServerContext(params.id);
+  const loaded = await loadServerContext((await params).id);
   if ('error' in loaded) return loaded.error;
   const { ctx } = loaded;
 
@@ -32,7 +32,7 @@ export async function POST(request: Request, { params }: Params) {
   const { data: addon } = await admin
     .from('server_addons')
     .select('*')
-    .eq('id', params.addonId)
+    .eq('id', (await params).addonId)
     .eq('server_id', ctx.server.id)
     .maybeSingle();
   if (!addon) {
@@ -91,7 +91,7 @@ export async function DELETE(request: Request, { params }: Params) {
   if (!checkRateLimit(`addon-delete:${clientIp(request) ?? 'unknown'}`)) {
     return rateLimitResponse();
   }
-  const loaded = await loadServerContext(params.id);
+  const loaded = await loadServerContext((await params).id);
   if ('error' in loaded) return loaded.error;
   const { ctx } = loaded;
 
@@ -99,7 +99,7 @@ export async function DELETE(request: Request, { params }: Params) {
   const { data: addon } = await admin
     .from('server_addons')
     .select('*')
-    .eq('id', params.addonId)
+    .eq('id', (await params).addonId)
     .eq('server_id', ctx.server.id)
     .maybeSingle();
   if (!addon) {

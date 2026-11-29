@@ -10,9 +10,7 @@ const nextConfig = {
   // differently, would resolve it inside node_modules and skip compilation.
   // Naming it here makes the requirement explicit instead of incidental.
   transpilePackages: ['@oghost/shared'],
-  experimental: {
-    serverComponentsExternalPackages: [],
-  },
+  serverExternalPackages: [],
 };
 
 export default nextConfig;

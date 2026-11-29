@@ -40,7 +40,7 @@ export async function GET() {
   const { user, error } = await requireUser();
   if (error) return error;
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data, error: queryError } = await supabase
     .from('servers')
     .select('*')

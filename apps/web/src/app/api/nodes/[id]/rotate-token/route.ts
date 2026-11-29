@@ -12,18 +12,18 @@ export const runtime = 'nodejs';
  * Issue a fresh node token and revoke the old one. The plaintext token is
  * returned once so the user can paste it into the agent config.
  */
-export async function POST(request: Request, { params }: { params: { id: string } }) {
+export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   if (!checkRateLimit(`rotate-token:${clientIp(request) ?? 'unknown'}`)) {
     return rateLimitResponse();
   }
   const { user, error } = await requireUser();
   if (error) return error;
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data: node } = await supabase
     .from('nodes')
     .select('id, revoked_at')
-    .eq('id', params.id)
+    .eq('id', (await params).id)
     .maybeSingle();
   if (!node) {
     return NextResponse.json({ error: 'Node not found' }, { status: 404 });
@@ -39,7 +39,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
   await admin
     .from('node_tokens')
     .update({ revoked_at: new Date().toISOString() })
-    .eq('node_id', params.id)
+    .eq('node_id', (await params).id)
     .is('revoked_at', null);
 
   const token = generateNodeToken();
@@ -47,16 +47,16 @@ export async function POST(request: Request, { params }: { params: { id: string 
   await admin
     .from('nodes')
     .update({ token_hash: tokenHash, token_created_at: new Date().toISOString() })
-    .eq('id', params.id);
+    .eq('id', (await params).id);
 
   await admin.from('node_tokens').insert({
-    node_id: params.id,
+    node_id: (await params).id,
     token_hash: tokenHash,
     label: 'agent (rotated)',
   });
 
   await admin.from('node_events').insert({
-    node_id: params.id,
+    node_id: (await params).id,
     event_type: 'token_rotated',
     message: 'Node token rotated by owner',
   });
@@ -66,7 +66,7 @@ export async function POST(request: Request, { params }: { params: { id: string 
     actorType: 'user',
     action: 'node.token_rotated',
     targetType: 'node',
-    targetId: params.id,
+    targetId: (await params).id,
     ipAddress: clientIp(request),
   });
 
