@@ -240,20 +240,12 @@ machine can be up to 15 seconds stale.
 
 ## Dependency security snapshot
 
-Measured against `package-lock.json` on 2026-11-29 after the security upgrade.
+Measured against `package-lock.json` on 2026-11-29 after the dependency upgrades.
 
-- **Production dependencies:** `npm audit --omit=dev` reports **0 vulnerabilities**.
-  The web app now uses Next.js **15.5.29**, React **18.3.1**, and Zod
-  **4.6.7**. PostCSS is pinned to **8.5.34** by the root npm override so
-  Next's nested PostCSS copy is patched too.
-- **Development dependencies:** `npm audit` still reports six findings
-  (three moderate, one high, two critical), all in the Vitest/Vite test toolchain
-  (`vitest`, `tinypool`, `vite`, `vite-node`, `esbuild`, and `@vitest/mocker`).
-  The critical Vitest UI file-read advisory requires starting the Vitest UI
-  server; the repository's test script runs `vitest run` and does not enable UI.
-  These are tooling risks, not packages shipped in the production bundle. Keep
-  test tools bound to local/CI use and review their upgrade PRs before enabling
-  any UI server.
+- `npm audit` reports **0 vulnerabilities** across production and development dependencies.
+- The web app uses Next.js **15.5.29**, React **18.3.1**, and Zod **4.6.7**.
+- PostCSS is pinned to **8.5.34** by the root npm override so Next's nested copy is patched too.
+- Vitest is **5.1.2** in both workspaces; the vulnerable Vitest/Vite toolchain findings from the previous audit are resolved.
 
 ### Upgrade completed
 
@@ -264,9 +256,9 @@ The migration moved Next from 14.2.35 to patched 15.5.29 without moving React
 to Next's async request APIs, moved the deprecated server-component package
 setting to `serverExternalPackages`, and upgraded Zod to 4.6.7.
 
-Verification: web lint, typecheck, 380 web tests, 381 shared tests, and the
-production Next build pass. `npm audit --omit=dev` is clean. The dependency
-upgrade does not replace browser-based authentication or live server testing.
+Verification: web lint, typecheck, 380 web tests, 381 shared tests, the
+production Next build, and full `npm audit` pass. The dependency upgrades do not
+replace browser-based authentication or live server testing.
 `apps/web/tests/next-exposure.test.ts` guards the current feature profile and
 checks that this audit summary stays documented.
 

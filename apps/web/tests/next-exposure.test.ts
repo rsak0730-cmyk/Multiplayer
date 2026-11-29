@@ -104,13 +104,13 @@ describe('the current dependency assessment is written down', () => {
     };
     expect(packageJson.dependencies.next).toMatch(/^\^15\./);
     expect(packageJson.dependencies.zod).toMatch(/^\^4\./);
-    expect(SECURITY).toMatch(/`npm audit --omit=dev` reports \*\*0 vulnerabilities\*\*/);
+    expect(SECURITY).toMatch(/`npm audit` reports \*\*0 vulnerabilities\*\*/);
     expect(SECURITY).toContain('Next.js **15.5.29**');
   });
 
-  it('distinguishes development-tool findings from production dependencies', () => {
-    expect(SECURITY).toContain('Development dependencies');
-    expect(SECURITY).toContain('not packages shipped in the production bundle');
+  it('records that the full dependency audit is clean', () => {
+    expect(SECURITY).toContain('`npm audit` reports **0 vulnerabilities**');
+    expect(SECURITY).toContain('Vitest is **5.1.2** in both workspaces');
   });
 
   it('points at this guard so the coupling survives', () => {
