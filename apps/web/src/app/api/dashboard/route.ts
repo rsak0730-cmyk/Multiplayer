@@ -14,7 +14,7 @@ export async function GET() {
   const { user, error } = await requireUser();
   if (error) return error;
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const [{ data: nodes }, { data: servers }, { data: events }] = await Promise.all([
     supabase.from('nodes').select('*').order('created_at', { ascending: false }),
     supabase.from('servers').select('*').order('created_at', { ascending: false }),

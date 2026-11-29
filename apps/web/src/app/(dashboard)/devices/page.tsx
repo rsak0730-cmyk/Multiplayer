@@ -5,7 +5,7 @@ import { DevicesClient } from '@/components/devices/DevicesClient';
 export const dynamic = 'force-dynamic';
 
 export default async function DevicesPage() {
-  const supabase = createClient();
+  const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();

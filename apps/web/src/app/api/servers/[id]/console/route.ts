@@ -15,8 +15,8 @@ const querySchema = z.object({
  * Incremental console tail for the live console UI. Polling (not websockets)
  * keeps this compatible with Vercel serverless functions.
  */
-export async function GET(request: Request, { params }: { params: { id: string } }) {
-  const loaded = await loadServerContext(params.id);
+export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const loaded = await loadServerContext((await params).id);
   if ('error' in loaded) return loaded.error;
   const { ctx } = loaded;
 
@@ -29,7 +29,7 @@ export async function GET(request: Request, { params }: { params: { id: string }
     return NextResponse.json({ error: 'Invalid query' }, { status: 400 });
   }
 
-  const supabase = createClient();
+  const supabase = await createClient();
   let query = supabase
     .from('server_console_logs')
     .select('id, line, stream, created_at')

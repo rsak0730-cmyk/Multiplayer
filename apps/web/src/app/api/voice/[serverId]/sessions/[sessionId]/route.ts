@@ -26,20 +26,20 @@ export const runtime = 'nodejs';
  * The player stays in Minecraft. Only their voice access ends, and they can pair
  * again with a fresh code.
  */
-export async function DELETE(request: Request, { params }: { params: { serverId: string; sessionId: string } }) {
-  if (!checkRateLimit(`voice-revoke:${params.serverId}`)) {
+export async function DELETE(request: Request, { params }: { params: Promise<{ serverId: string; sessionId: string }> }) {
+  if (!checkRateLimit(`voice-revoke:${(await params).serverId}`)) {
     return rateLimitResponse();
   }
 
-  const loaded = await requireVoiceOwnerContext(params.serverId);
+  const loaded = await requireVoiceOwnerContext((await params).serverId);
   if ('error' in loaded) return loaded.error;
 
   const admin = createAdminClient();
   const { data: session } = await admin
     .from('voice_device_sessions')
     .select('*')
-    .eq('id', params.sessionId)
-    .eq('server_id', params.serverId)
+    .eq('id', (await params).sessionId)
+    .eq('server_id', (await params).serverId)
     .maybeSingle();
 
   const row = session as VoiceSessionRow | null;
@@ -74,7 +74,7 @@ export async function DELETE(request: Request, { params }: { params: { serverId:
   await admin.from('voice_positions').delete().eq('link_id', row.link_id);
 
   await logVoiceEvent({
-    serverId: params.serverId,
+    serverId: (await params).serverId,
     eventType: 'session_revoked',
     linkId: row.link_id,
     sessionId: row.id,

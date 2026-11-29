@@ -42,7 +42,7 @@ export async function loadServerContext(
   const { user, error: authError } = await requireUser();
   if (authError) return { error: authError };
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data: server, error: serverError } = await supabase
     .from('servers')
     .select('*')

@@ -40,7 +40,7 @@ export const runtime = 'nodejs';
  * endpoint only carries routing metadata, and if it is briefly unavailable the
  * last received gains keep working.
  */
-export async function GET(request: Request, { params }: { params: { serverId: string } }) {
+export async function GET(request: Request, { params }: { params: Promise<{ serverId: string }> }) {
   if (!checkRateLimit(`voice-audible:${request.headers.get('x-forwarded-for') ?? 'unknown'}`)) {
     return rateLimitResponse();
   }
@@ -49,7 +49,7 @@ export async function GET(request: Request, { params }: { params: { serverId: st
   if ('error' in authed) return authed.error;
   const { ctx } = authed;
 
-  const mismatch = assertSessionOwnsServer(ctx, params.serverId);
+  const mismatch = assertSessionOwnsServer(ctx, (await params).serverId);
   if (mismatch) return mismatch;
 
   const admin = createAdminClient();
@@ -66,15 +66,15 @@ export async function GET(request: Request, { params }: { params: { serverId: st
 
   const [{ data: positions }, { data: links }, { data: sessions }, { data: prefs }, { data: groups }, { data: members }] =
     await Promise.all([
-      admin.from('voice_positions').select('*').eq('server_id', params.serverId),
-      admin.from('voice_player_links').select('*').eq('server_id', params.serverId).is('revoked_at', null),
-      admin.from('voice_device_sessions').select('*').eq('server_id', params.serverId),
-      admin.from('voice_player_preferences').select('*').eq('server_id', params.serverId),
-      admin.from('voice_groups').select('*').eq('server_id', params.serverId),
+      admin.from('voice_positions').select('*').eq('server_id', (await params).serverId),
+      admin.from('voice_player_links').select('*').eq('server_id', (await params).serverId).is('revoked_at', null),
+      admin.from('voice_device_sessions').select('*').eq('server_id', (await params).serverId),
+      admin.from('voice_player_preferences').select('*').eq('server_id', (await params).serverId),
+      admin.from('voice_groups').select('*').eq('server_id', (await params).serverId),
       admin
         .from('voice_group_members')
         .select('group_id, link_id, voice_groups!inner(server_id, disbanded_at)')
-        .eq('voice_groups.server_id', params.serverId),
+        .eq('voice_groups.server_id', (await params).serverId),
     ]);
 
   const participants = buildVoiceParticipants({

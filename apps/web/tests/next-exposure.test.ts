@@ -4,28 +4,11 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /**
- * The app runs Next.js 14.2.35. There is no patched 14.x release, and every
- * available fix is a major bump that also moves React 18 → 19, so the version
- * stays where it is and the cost is documented in `docs/SECURITY.md`.
- *
- * That decision is only defensible because of *how this app is written*. npm
- * audit reports 26 advisories against `next`, and three of them are
- * **unauthenticated remote code execution**:
- *
- *   GHSA-p293-qw3h-jr36  RCE on windows-hosted servers
- *   GHSA-2xp9-vwfh-vxw4  RCE in the Image Optimization API via AVIF files
- *   GHSA-2464-fhr4-w9xw  RCE in the Image Optimization API via SVG files
- *
- * None of the three is reachable here, for reasons that are invisible at the
- * point where someone would break them. Adding an `<Image>` tag looks like a
- * one-line improvement to a page. It would also open an unauthenticated RCE on
- * the deployed site, and nothing in the build, the linter or the type checker
- * would object.
- *
- * So these tests exist to make that trade-off loud. They do not assert that
- * Next 14 is safe — it is not, and SECURITY.md says so. They assert that the
- * specific features which turn "critical advisory" into "reachable critical
- * advisory" are still absent.
+ * Defense-in-depth guards for risky Next.js features. The production tree is
+ * currently on patched Next 15.5.29 and `npm audit --omit=dev` is clean.
+ * These checks keep Image Optimization, Server Actions, nonce CSP and other
+ * opt-in surfaces deliberate if a future change or dependency upgrade brings
+ * new advisories or changes the app's exposure profile.
  */
 
 const WEB_SRC = fileURLToPath(new URL('../src', import.meta.url));
@@ -50,30 +33,24 @@ function filesContaining(needle: RegExp): string[] {
 const NEXT_CONFIG = readFileSync(join(WEB_SRC, '..', 'next.config.mjs'), 'utf8');
 
 describe('the Image Optimization API stays switched off', () => {
-  // GHSA-2xp9-vwfh-vxw4 and GHSA-2464-fhr4-w9xw are both critical
-  // unauthenticated RCE in next/image's optimizer, reached by asking it to
-  // optimise a hostile AVIF or SVG. The route only exists if the app uses it.
+  // Keep the image optimizer out of the application unless it is intentionally reviewed.
   it('never imports next/image', () => {
     const offenders = filesContaining(/from\s+['"]next\/image['"]/);
-    expect(offenders, `next/image re-opens GHSA-2xp9-vwfh-vxw4 and GHSA-2464-fhr4-w9xw on Next 14: ${offenders.join(', ')}`).toEqual([]);
+    expect(offenders, `unexpected next/image import: ${offenders.join(', ')}`).toEqual([]);
   });
 
   it('never renders an <Image> component', () => {
     const offenders = filesContaining(/<Image[\s/>]/);
-    expect(offenders, `<Image> re-opens the Image Optimization RCEs: ${offenders.join(', ')}`).toEqual([]);
+    expect(offenders, `unexpected Image component: ${offenders.join(', ')}`).toEqual([]);
   });
 
   it('configures no images block, so no remotePatterns exist to abuse', () => {
-    // GHSA-9g9p-9gw9-jx7f needs a permissive images.remotePatterns to be
-    // exploitable. Absent an images block entirely, there is nothing to widen.
+    // With no image proxy configured, there is no remote image host policy to widen.
     expect(NEXT_CONFIG).not.toMatch(/^\s*images\s*:/m);
     expect(NEXT_CONFIG).not.toContain('remotePatterns');
   });
 
   it('documents why the middleware matcher mentions _next/image', () => {
-    // The one legitimate appearance of the string: middleware *excludes* the
-    // optimizer path from running. If that line ever disappears the matcher is
-    // doing more work, not less, so pin it rather than let it silently change.
     const middleware = readFileSync(join(WEB_SRC, 'middleware.ts'), 'utf8');
     expect(middleware).toContain('_next/image');
     expect(middleware).toMatch(/matcher/);
@@ -81,28 +58,20 @@ describe('the Image Optimization API stays switched off', () => {
 });
 
 describe('Server Actions stay unused', () => {
-  // GHSA-m99w-x7hq-7vfj and GHSA-p3m5-59mp-jv5r are high-severity denial of
-  // service in the App Router *specifically through Server Actions*, and
-  // GHSA-4c39-4ccg-62r3 is an unbounded Server Action payload on the edge
-  // runtime. This app posts to API route handlers instead, which are a
-  // different code path.
+  // This app intentionally uses typed API route handlers rather than Server Actions.
   it("has no 'use server' directive anywhere", () => {
     const offenders = filesContaining(/^\s*['"]use server['"]/m);
-    expect(offenders, `Server Actions re-open GHSA-m99w-x7hq-7vfj and GHSA-p3m5-59mp-jv5r: ${offenders.join(', ')}`).toEqual([]);
+    expect(offenders, `unexpected Server Action directive: ${offenders.join(', ')}`).toEqual([]);
   });
 });
 
-describe('the other Next 14 advisories stay out of reach', () => {
+describe('optional Next.js features stay deliberate', () => {
   it('configures no rewrites', () => {
-    // GHSA-ggv3-7p47-pfv8 (HTTP request smuggling in rewrites) and
-    // GHSA-p9j2-gv94-2wf4 (SSRF via an attacker-controlled rewrite destination)
-    // both require a rewrites block.
+    // Keep URL rewriting an explicit infrastructure decision.
     expect(NEXT_CONFIG).not.toMatch(/^\s*rewrites\s*[:(]/m);
   });
 
   it('is App Router only, with no Pages Router i18n', () => {
-    // GHSA-36qx-fr4f-26g5 is a high-severity middleware bypass in *Pages
-    // Router* apps using i18n. There is no pages directory to bypass through.
     let pagesDir = false;
     try {
       statSync(join(WEB_SRC, 'pages'));
@@ -110,47 +79,38 @@ describe('the other Next 14 advisories stay out of reach', () => {
     } catch {
       pagesDir = false;
     }
-    expect(pagesDir, 'a src/pages directory re-opens GHSA-36qx-fr4f-26g5 if i18n is added').toBe(false);
+    expect(pagesDir, 'unexpected Pages Router directory alongside App Router').toBe(false);
     expect(NEXT_CONFIG).not.toMatch(/^\s*i18n\s*:/m);
   });
 
-  it('uses no CSP nonces, so the nonce XSS advisory has nothing to attack', () => {
-    // GHSA-ffhc-5mcf-pf4q is XSS in App Router apps *using CSP nonces*. No CSP
-    // is configured at all — which is its own gap, recorded in SECURITY.md as a
-    // "should do". The point of this assertion is the coupling: adding a
-    // nonce-based CSP before upgrading Next would open this advisory, so the
-    // two changes have to be sequenced deliberately rather than independently.
+  it('uses no CSP nonces', () => {
+    // CSP policies need deliberate nonce/inline-script review; avoid accidental configuration drift.
     const offenders = filesContaining(/Content-Security-Policy/);
-    expect(offenders, `a nonce CSP on Next 14 re-opens GHSA-ffhc-5mcf-pf4q: ${offenders.join(', ')}`).toEqual([]);
+    expect(offenders, `unexpected CSP configuration; review nonce and script policy first: ${offenders.join(', ')}`).toEqual([]);
   });
 
   it('loads no beforeInteractive scripts', () => {
-    // GHSA-gx5p-jg67-6x7h is XSS in beforeInteractive scripts given untrusted
-    // input. next/script is not used at all.
     const offenders = filesContaining(/beforeInteractive|from\s+['"]next\/script['"]/);
-    expect(offenders, `beforeInteractive scripts re-open GHSA-gx5p-jg67-6x7h: ${offenders.join(', ')}`).toEqual([]);
+    expect(offenders, `unexpected early script: ${offenders.join(', ')}`).toEqual([]);
   });
 });
 
-describe('the assessment itself is written down', () => {
+describe('the current dependency assessment is written down', () => {
   const SECURITY = readFileSync(join(REPO_ROOT, 'docs', 'SECURITY.md'), 'utf8');
 
-  it('names the three critical RCE advisories rather than hiding them', () => {
-    // A reader of SECURITY.md must be able to see that critical RCEs exist
-    // against this version, even though they are unreachable. Omitting them
-    // would make the "we are not upgrading" decision look better than it is.
-    for (const id of ['GHSA-p293-qw3h-jr36', 'GHSA-2xp9-vwfh-vxw4', 'GHSA-2464-fhr4-w9xw']) {
-      expect(SECURITY, `SECURITY.md no longer names ${id}`).toContain(id);
-    }
+  it('records the current production dependency audit result', () => {
+    const packageJson = JSON.parse(readFileSync(join(REPO_ROOT, 'apps/web/package.json'), 'utf8')) as {
+      dependencies: { next: string; zod: string };
+    };
+    expect(packageJson.dependencies.next).toMatch(/^\^15\./);
+    expect(packageJson.dependencies.zod).toMatch(/^\^4\./);
+    expect(SECURITY).toMatch(/`npm audit --omit=dev` reports \*\*0 vulnerabilities\*\*/);
+    expect(SECURITY).toContain('Next.js **15.5.29**');
   });
 
-  it('states the residual risk that IS reachable, not only what is ruled out', () => {
-    // Ruling out the RCEs is not the same as being safe. The denial-of-service
-    // and cache-confusion advisories do apply to an App Router app on 14.2.x,
-    // and the document has to say so or the reachability table reads as
-    // reassurance it has not earned.
-    expect(SECURITY).toMatch(/no reachable remote code execution/i);
-    expect(SECURITY).toMatch(/denial[- ]of[- ]service/i);
+  it('distinguishes development-tool findings from production dependencies', () => {
+    expect(SECURITY).toContain('Development dependencies');
+    expect(SECURITY).toContain('not packages shipped in the production bundle');
   });
 
   it('points at this guard so the coupling survives', () => {

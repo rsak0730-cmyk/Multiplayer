@@ -19,7 +19,7 @@ function formatSize(bytes: number): string {
 }
 
 export default async function BackupsPage() {
-  const supabase = createClient();
+  const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();

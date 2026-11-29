@@ -238,127 +238,37 @@ machine can be up to 15 seconds stale.
 
 ---
 
-## Known dependency advisories
+## Dependency security snapshot
 
-`npm audit` reports vulnerabilities in this repository. They are listed here
-explicitly rather than quietly left in `package-lock.json`, because a security
-document that omits them would be misleading.
+Measured against `package-lock.json` on 2026-11-29 after the security upgrade.
 
-Versions verified with `npm audit` and `npm ls`. "Fix" is the version npm offers
-via `npm audit fix --force`.
+- **Production dependencies:** `npm audit --omit=dev` reports **0 vulnerabilities**.
+  The web app now uses Next.js **15.5.29**, React **18.3.1**, and Zod
+  **4.6.7**. PostCSS is pinned to **8.5.34** by the root npm override so
+  Next's nested PostCSS copy is patched too.
+- **Development dependencies:** `npm audit` still reports six findings
+  (three moderate, one high, two critical), all in the Vitest/Vite test toolchain
+  (`vitest`, `tinypool`, `vite`, `vite-node`, `esbuild`, and `@vitest/mocker`).
+  The critical Vitest UI file-read advisory requires starting the Vitest UI
+  server; the repository's test script runs `vitest run` and does not enable UI.
+  These are tooling risks, not packages shipped in the production bundle. Keep
+  test tools bound to local/CI use and review their upgrade PRs before enabling
+  any UI server.
 
-### Shipped to production (deployed on Vercel)
+### Upgrade completed
 
-| Package | Installed | Advisory range | Fix | Severity | Notes |
-| --- | --- | --- | --- | --- | --- |
-| `next` | 14.2.35 | `<=16.3.0-preview.10` | 16.4.6 | **critical** | DoS via Image Optimizer `remotePatterns`; DoS via HTTP request deserialization with insecure React Server Components. **There is no patched 14.x release** — fixing this means Next 16, which also brings React 19. |
-| `zod` | 3.25.76 | `<4.6.6` | 4.6.7 | high | Memory exhaustion while validating oversized constrained collections. |
+The earlier Next 14 reachability assessment from the previous revision is
+historical and no longer describes the installed production tree.
+The migration moved Next from 14.2.35 to patched 15.5.29 without moving React
+18, migrated the server-side Supabase cookie client and dynamic route parameters
+to Next's async request APIs, moved the deprecated server-component package
+setting to `serverExternalPackages`, and upgraded Zod to 4.6.7.
 
-### Reachability: which of these this app can actually hit
-
-Re-measured 2026-11-29, after the first production deployment, against the live
-`npm audit --omit=dev` output. The table above predates it and understates the
-picture: `next` now carries **26 advisories**, and three are **unauthenticated
-remote code execution**, not merely denial of service.
-
-Listing an advisory without asking whether the app can reach it is not an
-assessment. So each one is checked against the code rather than against the
-version range. Verdicts below are from `grep`, and `apps/web/tests/next-exposure.test.ts`
-fails the build if any of the "absent" columns becomes present.
-
-| Advisory | Sev | Requires | Present here? | Verdict |
-| --- | --- | --- | --- | --- |
-| GHSA-2xp9-vwfh-vxw4 | **critical** | Image Optimization API, AVIF | no `next/image`, no `<Image>` | **not reachable** |
-| GHSA-2464-fhr4-w9xw | **critical** | Image Optimization API, SVG | same | **not reachable** |
-| GHSA-p293-qw3h-jr36 | **critical** | **windows-hosted** Next server | deployed on Vercel (Linux) | **not applicable** |
-| GHSA-9g9p-9gw9-jx7f | mod | self-hosted + `images.remotePatterns` | no `images` block at all | **not reachable** |
-| GHSA-89xv-2m56-2m9x | high | Server Actions on a **custom server** | no custom server | **not applicable** |
-| GHSA-c4j6-fc7j-m34r | high | WebSocket upgrades | none in the web layer | **not reachable** |
-| GHSA-36qx-fr4f-26g5 | high | **Pages Router** + `i18n` | App Router only, no `src/pages`, no `i18n` | **not reachable** |
-| GHSA-m99w-x7hq-7vfj | high | **Server Actions** | zero `'use server'` directives | **not reachable** |
-| GHSA-p3m5-59mp-jv5r | high | **Server Actions** | same | **not reachable** |
-| GHSA-p9j2-gv94-2wf4 | high | `rewrites` with attacker-controlled host | no `rewrites` | **not reachable** |
-| GHSA-ggv3-7p47-pfv8 | mod | `rewrites` | none | **not reachable** |
-| GHSA-gx5p-jg67-6x7h | mod | `beforeInteractive` scripts | `next/script` unused | **not reachable** |
-| GHSA-ffhc-5mcf-pf4q | mod | CSP **nonces** | no CSP configured | **not reachable** (see coupling below) |
-| GHSA-3x4c-7xq6-9pq8 | mod | `next/image` disk cache | unused | **not reachable** |
-| GHSA-q4gf-8mx6-v5v3 | high | React Server Components | **yes — App Router RSC** | **reachable** |
-| GHSA-8h8q-6873-q5fj | high | React Server Components | **yes** | **reachable** |
-| GHSA-h25m-26qc-wcjf | high | insecure RSC deserialisation | **yes, conditionally** | **reachable** |
-| GHSA-wfc6-r584-vfw7 | mod | RSC responses (`>=14.2.0`) | **yes — 14.2.35** | **reachable** |
-| GHSA-68g3-v927-f742 | mod | responses to requests with bodies | **yes — API routes** | **reachable** |
-| GHSA-4633-3j49-mh5q | mod | same, invalid UTF-8 bodies | **yes** | **reachable** |
-| GHSA-955p-x3mx-jcvp | mod | App Router server functions | **yes** | **reachable** |
-| GHSA-3g8h-86w9-wvmq | low | middleware redirects | **yes — `middleware.ts:44,50`** | **reachable** |
-| GHSA-vfv6-92ff-j949 | low | RSC cache-busting collisions | **yes** | **reachable** |
-
-**So: there is no reachable remote code execution.** All three critical RCE
-advisories sit in the Image Optimization API or require a Windows-hosted server,
-and this app uses neither. The residual exposure is **denial-of-service and
-cache-confusion class** — an attacker can plausibly make the site slow, exhaust
-a function, or poison a cached RSC response. They cannot execute code on it.
-
-That is a real improvement over "critical advisories exist", and it is also a
-weaker claim than "the app is safe". Both halves matter.
-
-**Two couplings worth knowing before changing anything:**
-
-- Adding an `<Image>` component — an ordinary, reasonable thing to do — would
-  turn two *unreachable critical RCEs* into reachable ones, and nothing in the
-  linter, type checker or build would object. `next-exposure.test.ts` is the only
-  thing that would.
-- Adding a **nonce-based CSP** is on the "should do" list below, but on Next 14
-  it opens GHSA-ffhc-5mcf-pf4q. Sequence that change *with* the Next upgrade, not
-  before it.
-
-### Development and build tooling only — never deployed
-
-| Package | Fix | Severity | Why it is lower risk here |
-| --- | --- | --- | --- |
-| `vitest` | 5.1.2 | **critical** | The file-read/RCE advisory requires the **Vitest UI server** to be listening. It is never started in CI or locally here. |
-| `tinypool` (via vitest) | — | **critical** | Prototype-pollution gadget in worker options; reachable only through the Vitest runner. |
-| `eslint-config-next` → `@next/eslint-plugin-next` → `glob` | — | high | Lint-time only. |
-| `postcss`, `vite` | — | high | Build-time only; output is the compiled bundle, not these packages. |
-
-### Why these were not upgraded
-
-Every available fix is a **major version bump**. `npm audit fix` (without
-`--force`) changes nothing, which is npm telling you the same thing.
-
-- **`next` 14 → 16** spans two majors and pulls in **React 18 → 19**. That is a
-  real migration (async request APIs, ref-as-prop, `useFormState` →
-  `useActionState`, caching-default changes), not a dependency bump. Doing it
-  blind would trade a *verified working build* for an unverified one, which is a
-  worse security posture than a known, documented advisory.
-- **`zod` 3 → 4** deprecates `z.string().uuid()` and `z.string().url()`, both of
-  which this codebase uses, and changes error shapes. The specific advisory is
-  about *oversized constrained collections*; every schema here is a flat object
-  of strings, numbers and booleans with explicit `.min()`/`.max()` bounds, so the
-  vulnerable pattern is not present. That is a mitigation, **not** a fix.
-- **`vitest` / `tinypool`** are dev-only and the advisory path is not exercised.
-
-This is a decision with a cost, and the cost is stated plainly: **the deployed
-app currently runs a `next` version with published critical DoS advisories.**
-
-### The path forward
-
-1. `.github/dependabot.yml` opens weekly PRs for npm, NuGet and GitHub Actions.
-   CI runs the full gate (lint, typecheck, 761 unit tests, production build, SQL
-   migration validation, and the Windows agent xUnit suite) on each one.
-2. Do **not** merge a major bump on a green build alone. For `next`, read the
-   15 and 16 codemods and run `npx @next/codemod upgrade latest`.
-3. Recommended order: `zod` 3→4 first (small, 11 files, typecheck catches most
-   of it), then `vitest`, then `next`+React last as a dedicated migration.
-4. Mitigations available without upgrading, in rough order of value:
-   - Put a WAF/CDN with request-body size limits in front of the deployment
-     (Vercel already caps body size, which blunts the zod DoS).
-   - Do not enable `images.remotePatterns` with a wildcard — the Next image
-     advisory needs a permissive configuration to be exploitable, and this app
-     does not use the Image Optimizer for remote hosts.
-   - Add CSP headers (see below) and keep `SUPABASE_SERVICE_ROLE_KEY`
-     server-side only.
-
----
+Verification: web lint, typecheck, 380 web tests, 381 shared tests, and the
+production Next build pass. `npm audit --omit=dev` is clean. The dependency
+upgrade does not replace browser-based authentication or live server testing.
+`apps/web/tests/next-exposure.test.ts` guards the current feature profile and
+checks that this audit summary stays documented.
 
 ## What is NOT implemented (and the honest consequence)
 
@@ -415,7 +325,7 @@ to end. The rows further down the table separate the two.
 | Additive, idempotent migrations preserve the original four tables | Applied 001–009 to the live project; all four preserved and still empty | **YES** |
 | Voice proximity, dimension separation, permission and quality logic | vitest — 97 tests | **YES — all pass** |
 | Owner voice UI cannot exceed the owner schema, and server creation cannot be gated on voice readiness | vitest source guard — 16 tests in `voice-wiring.test.ts`. Mutation-checked: gating creation on `!voice.ready` fails one, and adding a `mic_permission_state` field to the panel's PATCH body fails two | **YES — all pass** |
-| Web/shared validation, allowlist mirror, CGNAT mirror, version discovery | vitest — 749 tests | **YES — all pass** |
+| Web/shared validation, allowlist mirror, CGNAT mirror, version discovery | vitest — 761 tests | **YES — all pass** |
 | Lint, typecheck, production build | `next lint` (0 warnings), `tsc --noEmit`, `next build` | **YES** |
 | Command allowlist rejects shell and accepts Bedrock commands | xUnit `CommandAllowlistTests` — 35 cases | **YES — all pass in CI** |
 | Path confinement and traversal rejection | xUnit `PathConfinementTests` — 21 cases | **YES — all pass in CI** |

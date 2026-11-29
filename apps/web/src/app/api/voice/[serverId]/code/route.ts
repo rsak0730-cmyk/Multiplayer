@@ -14,12 +14,12 @@ export const runtime = 'nodejs';
  * route; it goes through /api/agent/voice/code so that no long-lived credential
  * is ever needed inside a behavior pack.
  */
-export async function POST(request: Request, { params }: { params: { serverId: string } }) {
-  if (!checkRateLimit(`voice-code:${params.serverId}`)) {
+export async function POST(request: Request, { params }: { params: Promise<{ serverId: string }> }) {
+  if (!checkRateLimit(`voice-code:${(await params).serverId}`)) {
     return rateLimitResponse();
   }
 
-  const loaded = await loadServerContext(params.serverId);
+  const loaded = await loadServerContext((await params).serverId);
   if ('error' in loaded) return loaded.error;
 
   let body: unknown;

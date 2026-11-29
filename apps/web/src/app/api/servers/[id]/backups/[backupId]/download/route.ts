@@ -13,11 +13,11 @@ export const runtime = 'nodejs';
  * hand back a 15-minute signed URL. That keeps large files out of serverless
  * functions and out of other accounts' reach.
  */
-export async function GET(request: Request, { params }: { params: { id: string; backupId: string } }) {
+export async function GET(request: Request, { params }: { params: Promise<{ id: string; backupId: string }> }) {
   if (!checkRateLimit(`backup-download:${request.headers.get('x-forwarded-for') ?? 'unknown'}`)) {
     return rateLimitResponse();
   }
-  const loaded = await loadServerContext(params.id);
+  const loaded = await loadServerContext((await params).id);
   if ('error' in loaded) return loaded.error;
   const { ctx } = loaded;
 
@@ -32,7 +32,7 @@ export async function GET(request: Request, { params }: { params: { id: string; 
   const { data: backup } = await admin
     .from('server_backups')
     .select('*')
-    .eq('id', params.backupId)
+    .eq('id', (await params).backupId)
     .eq('server_id', ctx.server.id)
     .maybeSingle();
   if (!backup) {

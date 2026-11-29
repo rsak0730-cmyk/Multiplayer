@@ -12,17 +12,17 @@ export const runtime = 'nodejs';
  */
 export async function GET(
   _request: Request,
-  { params }: { params: { id: string; commandId: string } },
+  { params }: { params: Promise<{ id: string; commandId: string }> },
 ) {
-  const loaded = await loadServerContext(params.id);
+  const loaded = await loadServerContext((await params).id);
   if ('error' in loaded) return loaded.error;
   const { ctx } = loaded;
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data: command, error } = await supabase
     .from('node_commands')
     .select('*')
-    .eq('id', params.commandId)
+    .eq('id', (await params).commandId)
     .eq('node_id', ctx.node.id)
     .maybeSingle();
   if (error || !command) {

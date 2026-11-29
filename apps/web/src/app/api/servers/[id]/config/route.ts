@@ -46,12 +46,12 @@ const configSchema = z.object({
  * PUT /api/servers/:id/config      — update config and queue a write to the node
  * GET /api/servers/:id/config?raw=1 — the exact server.properties text
  */
-export async function GET(request: Request, { params }: { params: { id: string } }) {
-  const loaded = await loadServerContext(params.id);
+export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const loaded = await loadServerContext((await params).id);
   if ('error' in loaded) return loaded.error;
   const { ctx } = loaded;
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data: config, error } = await supabase
     .from('server_configs')
     .select('*')
@@ -74,11 +74,11 @@ export async function GET(request: Request, { params }: { params: { id: string }
   return NextResponse.json({ config });
 }
 
-export async function PUT(request: Request, { params }: { params: { id: string } }) {
+export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }) {
   if (!checkRateLimit(`config:${clientIp(request) ?? 'unknown'}`)) {
     return rateLimitResponse();
   }
-  const loaded = await loadServerContext(params.id);
+  const loaded = await loadServerContext((await params).id);
   if ('error' in loaded) return loaded.error;
   const { ctx } = loaded;
 

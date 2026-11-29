@@ -30,12 +30,12 @@ const requestSchema = z.object({
  * Bedrock add-ons are NOT Java plugins: the official BDS does not load .jar
  * files, so .jar is rejected here with an explanatory message.
  */
-export async function GET(_request: Request, { params }: { params: { id: string } }) {
-  const loaded = await loadServerContext(params.id);
+export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const loaded = await loadServerContext((await params).id);
   if ('error' in loaded) return loaded.error;
   const { ctx } = loaded;
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data, error } = await supabase
     .from('server_addons')
     .select('*')
@@ -47,11 +47,11 @@ export async function GET(_request: Request, { params }: { params: { id: string 
   return NextResponse.json({ addons: data ?? [] });
 }
 
-export async function POST(request: Request, { params }: { params: { id: string } }) {
+export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   if (!checkRateLimit(`addons:${clientIp(request) ?? 'unknown'}`)) {
     return rateLimitResponse();
   }
-  const loaded = await loadServerContext(params.id);
+  const loaded = await loadServerContext((await params).id);
   if ('error' in loaded) return loaded.error;
   const { ctx } = loaded;
 

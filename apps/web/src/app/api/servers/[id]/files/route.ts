@@ -51,8 +51,8 @@ function isSafeRelativePath(relativePath: string): boolean {
  *
  * POST /api/servers/:id/files — { op: 'mkdir'|'delete'|'edit'|'download', path, content? }
  */
-export async function GET(request: Request, { params }: { params: { id: string } }) {
-  const loaded = await loadServerContext(params.id);
+export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const loaded = await loadServerContext((await params).id);
   if ('error' in loaded) return loaded.error;
   const { ctx } = loaded;
 
@@ -99,11 +99,11 @@ const opSchema = z.object({
   as_text: z.boolean().optional(),
 });
 
-export async function POST(request: Request, { params }: { params: { id: string } }) {
+export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   if (!checkRateLimit(`files:${clientIp(request) ?? 'unknown'}`)) {
     return rateLimitResponse();
   }
-  const loaded = await loadServerContext(params.id);
+  const loaded = await loadServerContext((await params).id);
   if ('error' in loaded) return loaded.error;
   const { ctx } = loaded;
 

@@ -17,7 +17,7 @@ export async function GET() {
   const { user, error } = await requireUser();
   if (error) return error;
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data, error: queryError } = await supabase
     .from('profiles')
     .select('*')
@@ -47,7 +47,7 @@ export async function PUT(request: Request) {
     return NextResponse.json({ error: 'Invalid profile data' }, { status: 400 });
   }
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data: existing } = await supabase
     .from('profiles')
     .select('id')

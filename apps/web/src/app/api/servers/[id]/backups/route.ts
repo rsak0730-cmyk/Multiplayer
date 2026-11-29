@@ -12,12 +12,12 @@ export const runtime = 'nodejs';
  * GET  /api/servers/:id/backups — list backups (owner only)
  * POST /api/servers/:id/backups — create a manual backup on the node
  */
-export async function GET(_request: Request, { params }: { params: { id: string } }) {
-  const loaded = await loadServerContext(params.id);
+export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const loaded = await loadServerContext((await params).id);
   if ('error' in loaded) return loaded.error;
   const { ctx } = loaded;
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data, error } = await supabase
     .from('server_backups')
     .select('*')
@@ -30,11 +30,11 @@ export async function GET(_request: Request, { params }: { params: { id: string 
   return NextResponse.json({ backups: data ?? [] });
 }
 
-export async function POST(request: Request, { params }: { params: { id: string } }) {
+export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   if (!checkRateLimit(`backup:${clientIp(request) ?? 'unknown'}`)) {
     return rateLimitResponse();
   }
-  const loaded = await loadServerContext(params.id);
+  const loaded = await loadServerContext((await params).id);
   if ('error' in loaded) return loaded.error;
   const { ctx } = loaded;
 

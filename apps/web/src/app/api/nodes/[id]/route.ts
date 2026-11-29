@@ -12,7 +12,7 @@ const patchSchema = z.object({
   name: z.string().trim().min(1).max(64).optional(),
 });
 
-type Params = { params: { id: string } };
+type Params = { params: Promise<{ id: string }> };
 
 /**
  * GET    /api/nodes/:id — node detail (must belong to caller)
@@ -23,11 +23,11 @@ export async function GET(_request: Request, { params }: Params) {
   const { user, error } = await requireUser();
   if (error) return error;
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data: node, error: nodeError } = await supabase
     .from('nodes')
     .select('*')
-    .eq('id', params.id)
+    .eq('id', (await params).id)
     .maybeSingle();
   if (nodeError || !node) {
     return NextResponse.json({ error: 'Node not found' }, { status: 404 });
@@ -36,12 +36,12 @@ export async function GET(_request: Request, { params }: Params) {
   const { data: servers } = await supabase
     .from('servers')
     .select('id, name, status')
-    .eq('node_id', params.id);
+    .eq('node_id', (await params).id);
 
   const { data: events } = await supabase
     .from('node_events')
     .select('*')
-    .eq('node_id', params.id)
+    .eq('node_id', (await params).id)
     .order('created_at', { ascending: false })
     .limit(50);
 
@@ -52,11 +52,11 @@ export async function PATCH(request: Request, { params }: Params) {
   const { user, error } = await requireUser();
   if (error) return error;
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data: node } = await supabase
     .from('nodes')
     .select('id')
-    .eq('id', params.id)
+    .eq('id', (await params).id)
     .maybeSingle();
   if (!node) {
     return NextResponse.json({ error: 'Node not found' }, { status: 404 });
@@ -77,7 +77,7 @@ export async function PATCH(request: Request, { params }: Params) {
   const { data: updated, error: updateError } = await admin
     .from('nodes')
     .update({ name: parsed.data.name })
-    .eq('id', params.id)
+    .eq('id', (await params).id)
     .select('*')
     .single();
   if (updateError) {
@@ -89,7 +89,7 @@ export async function PATCH(request: Request, { params }: Params) {
     actorType: 'user',
     action: 'node.renamed',
     targetType: 'node',
-    targetId: params.id,
+    targetId: (await params).id,
     ipAddress: clientIp(request),
   });
 
@@ -103,11 +103,11 @@ export async function DELETE(request: Request, { params }: Params) {
   const { user, error } = await requireUser();
   if (error) return error;
 
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data: node } = await supabase
     .from('nodes')
     .select('id')
-    .eq('id', params.id)
+    .eq('id', (await params).id)
     .maybeSingle();
   if (!node) {
     return NextResponse.json({ error: 'Node not found' }, { status: 404 });
@@ -119,7 +119,7 @@ export async function DELETE(request: Request, { params }: Params) {
   await admin
     .from('node_tokens')
     .update({ revoked_at: new Date().toISOString() })
-    .eq('node_id', params.id)
+    .eq('node_id', (await params).id)
     .is('revoked_at', null);
 
   await admin
@@ -129,10 +129,10 @@ export async function DELETE(request: Request, { params }: Params) {
       status: 'revoked',
       token_hash: null,
     })
-    .eq('id', params.id);
+    .eq('id', (await params).id);
 
   await admin.from('node_events').insert({
-    node_id: params.id,
+    node_id: (await params).id,
     event_type: 'revoked',
     message: 'Node credentials revoked by owner',
   });
@@ -142,7 +142,7 @@ export async function DELETE(request: Request, { params }: Params) {
     actorType: 'user',
     action: 'node.revoked',
     targetType: 'node',
-    targetId: params.id,
+    targetId: (await params).id,
     ipAddress: clientIp(request),
   });
 

@@ -8,7 +8,7 @@ import { Card, CardHeader, EmptyState } from '@/components/ui/Card';
 export const dynamic = 'force-dynamic';
 
 export default async function NetworkingPage() {
-  const supabase = createClient();
+  const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
