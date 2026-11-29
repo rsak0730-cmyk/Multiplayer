@@ -56,7 +56,7 @@ Voice only works if every link holds. This is the honest state of each.
 | 4 | A code is issued in game | `POST /api/voice/:serverId/code`, `lib/voice/issue-code.ts` | Written, never run |
 | 5 | The companion redeems the code → link + device session | `POST /api/voice/link`, `POST /api/voice/session` | Written, never run |
 | 6 | The companion requests a LiveKit token | `lib/voice/tokens.ts` | Written, never run |
-| 7 | The companion joins the SFU | LiveKit client | **Missing — no companion app exists** |
+| 7 | The companion joins the SFU | `/voice` browser companion using `livekit-client` | **Browser MVP built; native app and real-audio validation remain** |
 | 8 | Proximity gain is applied per listener | `computeAudibleSpeakers` | **Unit-tested** (97 tests) |
 | 9 | The owner sees and controls it | `VoicePanel.tsx`, `GET/PATCH /api/voice/:serverId` | **Built**; never loaded in a browser against a live service |
 
@@ -254,7 +254,11 @@ Creation Studio can report what actually happened.
 
 ---
 
-## 8. Verification status
+## 8. Browser companion MVP and verification status
+
+The owner can issue a short-lived one-time code in the server Voice panel. A player opens `/voice`, redeems the code, and may join listen-only or explicitly grant microphone access and join with audio. The page uses `livekit-client`, keeps its session credential in tab-scoped `sessionStorage`, polls the authoritative audible-speaker endpoint, applies returned gain per participant, and stops local capture when disconnecting or when the SFU disconnects. It does not capture audio before the player chooses the microphone-enabled join action. This is a browser companion, not a native Android/iOS app, and it still depends on a configured reachable LiveKit service.
+
+The Bedrock behavior pack remains unshipped, so there is no in-game code display or authoritative position reporting. Owners can issue a code from the panel for the browser MVP, but proximity mode cannot work as intended until the add-on is built, installed, and tested. Global mode can avoid position dependence but still requires the SFU and two real clients.
 
 **Unit-tested and passing** — 97 tests in `packages/shared/tests/voice.test.ts`,
 plus 5 voice test files in `apps/web/tests` covering proximity, validation,
@@ -273,9 +277,9 @@ tokens, credentials and pairing:
 
 **Never executed:**
 
-- Real microphone capture and two-way audio
+- Real microphone capture and two-way audio through the new `/voice` browser companion
 - Measured voice latency
-- A companion app build (none exists — link 7)
+- A native Android/iOS companion build (the current client is a browser page)
 - Live Bedrock position sync from a real add-on
 - NAT traversal and TURN behaviour on real networks
 - Any of the nine voice routes under a real browser session

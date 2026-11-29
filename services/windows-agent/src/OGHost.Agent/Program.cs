@@ -110,8 +110,7 @@ if (!store.IsPaired && string.IsNullOrWhiteSpace(store.Options.PairingCode))
           1. Sign in to your OG HOST website and open Devices.
           2. Tap "Pair a device" to generate a pairing code.
           3. Edit this file:   {ConfigPath}
-             Set "ControlPlaneUrl" to your website address, e.g.
-                 https://your-app.vercel.app
+             Set "ControlPlaneUrl" to the website URL configured in NEXT_PUBLIC_SITE_URL.
              Set "PairingCode" to the code from step 2.
           4. Run OGHost.Agent.exe again.
 

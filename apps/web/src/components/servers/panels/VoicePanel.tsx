@@ -148,6 +148,14 @@ export function VoicePanel({ serverId }: { serverId: string }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [errorText, setErrorText] = useState<string | null>(null);
   const [infoText, setInfoText] = useState<string | null>(null);
+  const [pairPlayerName, setPairPlayerName] = useState('');
+  const [pairingCode, setPairingCode] = useState<{ code: string; expiresAt: number } | null>(null);
+  const [clock, setClock] = useState(Date.now());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setClock(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   // Draft settings, kept separate from `state` so an in-progress edit is not
   // overwritten by the poll and so "unsaved changes" is a real distinction.
@@ -255,6 +263,28 @@ export function VoicePanel({ serverId }: { serverId: string }) {
       await load();
     } catch (e) {
       setErrorText(e instanceof Error ? e.message : 'Provisioning failed.');
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function issuePairingCode() {
+    setBusy('pair-code');
+    setErrorText(null);
+    setInfoText(null);
+    setPairingCode(null);
+    try {
+      const res = await fetch(`/api/voice/${serverId}/code`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ player_name: pairPlayerName.trim() }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error ?? 'Could not issue a pairing code.');
+      setPairingCode({ code: json.code, expiresAt: Date.now() + Number(json.ttl_seconds) * 1000 });
+      setInfoText(`One-time voice code issued for ${json.player_name}.`);
+    } catch (e) {
+      setErrorText(e instanceof Error ? e.message : 'Could not issue a pairing code.');
     } finally {
       setBusy(null);
     }
@@ -669,6 +699,34 @@ export function VoicePanel({ serverId }: { serverId: string }) {
             </p>
           </div>
         </div>
+      </Card>
+
+      {/* --- Pair a browser companion --------------------------------------- */}
+      <Card>
+        <CardHeader icon={<Mic className="h-[18px] w-[18px]" />} title="Pair a voice device" subtitle="Issue a one-time code for the browser companion" />
+        <div className="flex flex-col gap-3 sm:flex-row">
+          <input
+            className="input min-w-0 flex-1"
+            value={pairPlayerName}
+            onChange={(event) => setPairPlayerName(event.target.value)}
+            maxLength={32}
+            placeholder="Minecraft player name"
+            aria-label="Minecraft player name for voice pairing"
+          />
+          <button type="button" className="btn-primary shrink-0" disabled={busy !== null || !pairPlayerName.trim() || !state.enabled || state.mode === 'disabled'} onClick={() => void issuePairingCode()}>
+            {busy === 'pair-code' ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+            Issue pairing code
+          </button>
+        </div>
+        <p className="mt-2 text-[11px] leading-relaxed text-white/45">Share the code privately with that player. It expires in two minutes and is usable once. They open this site followed by <span className="font-mono">/voice</span> on the device they’ll use for voice.</p>
+        {pairingCode ? (
+          <div className="mt-4 rounded-xl border border-cyan-300/25 bg-cyan-300/10 p-4">
+            {clock < pairingCode.expiresAt ? <>
+              <p className="text-xs text-cyan-100/70">One-time code · expires in {Math.max(1, Math.ceil((pairingCode.expiresAt - clock) / 1000))} seconds</p>
+              <p className="mt-1 font-mono text-3xl font-semibold tracking-[0.25em] text-white">{pairingCode.code}</p>
+            </> : <p className="text-sm text-amber-100">This code expired. Issue a new one.</p>}
+          </div>
+        ) : null}
       </Card>
 
       {/* --- Players --------------------------------------------------------- */}

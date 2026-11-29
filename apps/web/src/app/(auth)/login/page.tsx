@@ -13,17 +13,15 @@ function LoginForm() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
   const [errorText, setErrorText] = useState<string | null>(
     params.get('error') === 'auth_callback_failed'
-      ? 'That sign-in link was invalid or expired. Please try again.'
+      ? 'Sign-in could not be completed. Please sign in with your email and password.'
       : null,
   );
 
   async function onSubmit(event: React.FormEvent) {
     event.preventDefault();
     setBusy(true);
-    setMessage(null);
     setErrorText(null);
     const supabase = createClient();
     const { error } = await supabase.auth.signInWithPassword({ email, password });
@@ -81,7 +79,7 @@ function LoginForm() {
             <span>{errorText}</span>
           </div>
         ) : null}
-        {message ? <p className="text-xs text-emerald-300">{message}</p> : null}
+        <p className="text-center text-xs text-white/40">Password reset is unavailable while email delivery is disabled.</p>
 
         <button type="submit" className="btn-primary w-full" disabled={busy}>
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <LogIn className="h-4 w-4" />}
