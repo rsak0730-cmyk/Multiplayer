@@ -24,6 +24,12 @@ concurrency:
   group: web-${{ github.ref }}
   cancel-in-progress: true
 
+# Nothing here writes to the repository, so the token needs no scope beyond
+# reading it. Declared explicitly because this repository's default is read-only
+# and an undeclared permission is how the agent workflow's release step broke.
+permissions:
+  contents: read
+
 jobs:
   verify:
     name: Lint, typecheck, test and build
