@@ -215,12 +215,30 @@ git push origin main
 | `NEXT_PUBLIC_SUPABASE_URL` | `https://<ref>.supabase.co` | Supabase → Project Settings → API |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | the `anon` `public` key | same page |
 | `SUPABASE_SERVICE_ROLE_KEY` | the `service_role` key | same page — **secret** |
-| `NEXT_PUBLIC_APP_URL` | your Vercel domain | after the first deploy |
 | `RATE_LIMIT_WINDOW_SECONDS` | `60` (optional) | — |
 | `RATE_LIMIT_MAX_REQUESTS` | `120` (optional) | — |
+| `BDS_DOWNLOAD_PAGE_URL` | (optional) override | only if the official page moves |
+| `LIVEKIT_URL` | `wss://<your-livekit>` (optional) | voice chat only |
+| `LIVEKIT_API_KEY` | from your LiveKit project (optional) | voice chat only — **secret** |
+| `LIVEKIT_API_SECRET` | from your LiveKit project (optional) | voice chat only — **secret** |
+| `VOICE_TOKEN_TTL_SECONDS` | `3600` (optional, 60–86400) | voice chat only |
 
 Set `SUPABASE_SERVICE_ROLE_KEY` for **Production, Preview and Development**, and
 never expose it as `NEXT_PUBLIC_*`.
+
+> **No second deploy is needed for the domain.** `NEXT_PUBLIC_*` values are
+> inlined at build time, so a variable naming your own production URL would
+> normally force a rebuild after the first deploy reveals that URL. OG HOST does
+> not read one — every value above is either public by design or server-side
+> only, and the agent is told the domain through its own `config.json` at
+> pairing time (Step 5), not through a build-time constant.
+
+The four voice variables are optional. Without them the voice routes
+report `voice_not_configured` and the Voice tab shows the service as not
+configured — which is honest, and does not affect hosting at all.
+
+`apps/web/.env.example` documents all of them with the reasoning attached; copy
+it to `.env.local` for local development.
 
 6. Deploy.
 
@@ -269,6 +287,13 @@ dotnet publish src\OGHost.Agent -c Release -r win-x64 --self-contained true -p:P
 ```
 
 Output: `src\OGHost.Agent\bin\Release\net8.0\win-x64\publish\OGHost.Agent.exe`.
+
+### Artifacts expire
+
+GitHub keeps workflow artifacts for a limited window — **30 days on this
+repository**. The build from the green run is downloadable now, but if you are
+not going to set this up immediately, publish a Release (below) instead of
+relying on an artifact that will silently disappear.
 
 ### To publish a proper GitHub Release
 
@@ -394,7 +419,9 @@ Before inviting anyone beyond yourself:
 
 **Already done (2026-11-27, against the live project)**
 
-- [x] RLS enabled on every table — 19/19, verified by query.
+- [x] RLS enabled on every table — **32/32**, verified by query against the
+      live project (re-measured 2026-11-27; the count grew with the voice and
+      engine migrations).
 - [x] Cross-account isolation — verified by a live SQL probe with two throwaway
       users: **16/16 checks passed**. User B saw 0 of A's servers, node_events
       and backups; B's INSERT/UPDATE/DELETE were refused; the
