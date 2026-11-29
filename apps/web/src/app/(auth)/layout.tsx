@@ -1,22 +1,34 @@
 import Link from 'next/link';
-import { Blocks } from 'lucide-react';
+import { Blocks, ShieldCheck } from 'lucide-react';
 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="px-5 py-5">
-        <Link href="/" className="inline-flex items-center gap-2.5">
-          <div className="grid h-9 w-9 place-items-center rounded-xl border border-violet-400/30 bg-gradient-to-br from-violet-600/30 to-cyan-500/20 shadow-[0_0_24px_-6px_rgba(139,92,246,0.9)]">
-            <Blocks className="h-5 w-5 text-violet-200" />
-          </div>
-          <div className="leading-tight">
-            <p className="text-sm font-bold tracking-wide text-white">OG HOST</p>
-            <p className="text-[10px] uppercase tracking-[0.18em] text-white/40">Bedrock Panel</p>
-          </div>
+      <header className="flex items-center justify-between border-b border-white/10 px-5 py-4 sm:px-8">
+        <Link href="/" className="flex items-center gap-3">
+          <span className="brand-mark"><Blocks className="h-5 w-5" /></span>
+          <span className="leading-tight">
+            <span className="block text-sm font-bold tracking-wide text-white">OG HOST</span>
+            <span className="block text-xs text-white/45">Bedrock server control</span>
+          </span>
         </Link>
+        <Link href="/" className="text-sm text-white/55 transition-colors hover:text-white">Back to home</Link>
       </header>
-      <main className="flex flex-1 items-start justify-center px-4 pb-16 pt-4 sm:items-center sm:pt-0">
-        <div className="w-full max-w-md">{children}</div>
+      <main className="grid flex-1 lg:grid-cols-[minmax(0,1fr)_minmax(420px,.8fr)]">
+        <section className="hidden border-r border-white/10 px-10 py-12 lg:flex lg:flex-col lg:justify-between xl:px-16 xl:py-16" aria-label="About OG HOST">
+          <div className="max-w-xl">
+            <p className="text-sm font-medium text-[#c6f36a]">Your world stays yours.</p>
+            <h1 className="mt-5 text-4xl font-semibold leading-tight tracking-[-.04em] text-white xl:text-5xl">A calmer way to run your Bedrock server.</h1>
+            <p className="mt-5 max-w-lg text-base leading-relaxed text-white/55">Pair the Windows PC you own, then manage your world from any browser. No rented game machine, no remote shell.</p>
+          </div>
+          <div className="flex max-w-lg items-start gap-3 border-t border-white/10 pt-5 text-sm leading-relaxed text-white/50">
+            <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-[#c6f36a]" aria-hidden="true" />
+            Your devices and server data are isolated to your account.
+          </div>
+        </section>
+        <div className="flex items-start justify-center px-5 py-10 sm:items-center sm:px-8 lg:px-12">
+          <div className="auth-wrap w-full">{children}</div>
+        </div>
       </main>
     </div>
   );

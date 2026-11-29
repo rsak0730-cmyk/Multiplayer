@@ -32,12 +32,12 @@ const NAV = [
 function Brand() {
   return (
     <Link href="/dashboard" className="flex items-center gap-2.5 px-1">
-      <div className="grid h-9 w-9 place-items-center rounded-xl border border-violet-400/30 bg-gradient-to-br from-violet-600/30 to-cyan-500/20 shadow-[0_0_24px_-6px_rgba(139,92,246,0.9)]">
-        <Blocks className="h-5 w-5 text-violet-200" />
-      </div>
+      <span className="brand-mark">
+        <Blocks className="h-5 w-5" />
+      </span>
       <div className="leading-tight">
         <p className="text-sm font-bold tracking-wide text-white">OG HOST</p>
-        <p className="text-[10px] uppercase tracking-[0.18em] text-white/40">Bedrock Panel</p>
+        <p className="text-xs text-white/45">Bedrock server control</p>
       </div>
     </Link>
   );

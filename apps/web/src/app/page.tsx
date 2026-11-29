@@ -10,144 +10,128 @@ import {
   TerminalSquare,
   DatabaseBackup,
   RefreshCw,
+  Cpu,
+  ChevronRight,
 } from 'lucide-react';
 
 const FEATURES = [
-  {
-    icon: MonitorSmartphone,
-    title: 'Your PC is the server',
-    body: 'Install the OG HOST Agent on Windows. It registers as your private node and does the actual Bedrock Dedicated Server hosting.',
-  },
-  {
-    icon: Smartphone,
-    title: 'Control from your phone',
-    body: 'Start, stop, configure, back up and watch the console from Android or anywhere else. No need to touch the laptop.',
-  },
-  {
-    icon: ShieldCheck,
-    title: 'Private nodes, never shared',
-    body: 'Anyone can register, but nobody can ever use another account\u2019s CPU, RAM or storage. Row Level Security enforces ownership.',
-  },
-  {
-    icon: Globe2,
-    title: 'Pluggable networking',
-    body: 'Direct, Playit UDP tunnel, or a manual endpoint you provide. Addresses are only shown as reachable after a real protocol check.',
-  },
-  {
-    icon: RefreshCw,
-    title: 'Version manager that never ages',
-    body: 'The latest official Bedrock server build is discovered at runtime. Update, keep history, and roll back if a start fails.',
-  },
-  {
-    icon: DatabaseBackup,
-    title: 'Consistent world backups',
-    body: 'Manual or scheduled, with safe stopping so the world snapshot is never corrupted. Restore in one tap.',
-  },
-  {
-    icon: TerminalSquare,
-    title: 'Real console, allowlisted only',
-    body: 'Live BDS output and official Bedrock console commands. There is no remote shell \u2014 by design.',
-  },
-  {
-    icon: Gauge,
-    title: 'Built for weak hardware',
-    body: 'RAM, CPU and storage checks before every start, conservative defaults, and clear warnings on a 6 GB machine.',
-  },
+  { icon: MonitorSmartphone, title: 'Your PC runs the world', body: 'A small Windows agent runs Bedrock Dedicated Server on your own machine. Your hardware and world stay yours.' },
+  { icon: Smartphone, title: 'Manage it from anywhere', body: 'Start and stop the server, edit settings, inspect logs and manage backups from a phone or browser.' },
+  { icon: ShieldCheck, title: 'Private by account', body: 'Your devices and servers belong to your account. Database row-level security enforces that boundary.' },
+  { icon: Globe2, title: 'Choose your connection', body: 'Use a direct address, Playit UDP tunnel or a manual endpoint. Reachability is reported only after a protocol check.' },
+  { icon: RefreshCw, title: 'Keep versions in hand', body: 'Discover current official Bedrock server builds, keep update history and roll back when needed.' },
+  { icon: DatabaseBackup, title: 'Protect your world', body: 'Take manual or scheduled backups with a safe server stop, then restore from the panel.' },
+  { icon: TerminalSquare, title: 'A real server console', body: 'Read Bedrock output and send supported game commands. There is no remote shell.' },
+  { icon: Gauge, title: 'Know before you start', body: 'Check memory, CPU and storage before launch, with clear warnings for modest hardware.' },
+];
+
+const STEPS = [
+  ['Create an account', 'Sign in with email and password.'],
+  ['Pair your Windows PC', 'Generate a short-lived code and enter it in the agent.'],
+  ['Create a Bedrock server', 'Choose your node, world name, game mode and player limit.'],
+  ['Invite your friends', 'Start the server and share its verified address and port.'],
 ];
 
 export default function LandingPage() {
   return (
-    <div className="relative min-h-screen">
-      <header className="mx-auto flex max-w-6xl items-center justify-between px-5 py-5">
-        <div className="flex items-center gap-2.5">
-          <div className="grid h-9 w-9 place-items-center rounded-xl border border-violet-400/30 bg-gradient-to-br from-violet-600/30 to-cyan-500/20 shadow-[0_0_24px_-6px_rgba(139,92,246,0.9)]">
-            <Blocks className="h-5 w-5 text-violet-200" />
-          </div>
-          <div className="leading-tight">
-            <p className="text-sm font-bold tracking-wide text-white">OG HOST</p>
-            <p className="text-[10px] uppercase tracking-[0.18em] text-white/40">Bedrock Panel</p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          <Link href="/login" className="btn-ghost !min-h-10 !px-3.5 !py-2 text-xs sm:text-sm">
-            Sign in
-          </Link>
-          <Link href="/signup" className="btn-primary !min-h-10 !px-3.5 !py-2 text-xs sm:text-sm">
-            Get started
-          </Link>
-        </div>
+    <div className="landing-shell">
+      <header className="landing-header flex items-center justify-between gap-4">
+        <Link href="/" className="flex items-center gap-3" aria-label="OG HOST home">
+          <span className="brand-mark"><Blocks className="h-5 w-5" /></span>
+          <span className="leading-tight">
+            <span className="block text-sm font-bold tracking-wide text-white">OG HOST</span>
+            <span className="block text-xs text-white/45">Bedrock server control</span>
+          </span>
+        </Link>
+        <nav aria-label="Account" className="flex items-center gap-2">
+          <Link href="/login" className="btn-ghost !min-h-10 !px-3.5 !py-2 text-xs sm:text-sm">Sign in</Link>
+          <Link href="/signup" className="btn-primary !min-h-10 !px-3.5 !py-2 text-xs sm:text-sm">Get started</Link>
+        </nav>
       </header>
 
-      <main className="mx-auto max-w-6xl px-5">
-        <section className="fade-in py-14 text-center sm:py-24">
-          <span className="chip border-violet-400/30 bg-violet-500/12 text-violet-200">
-            Free · Self-hosted · Bedrock Edition
-          </span>
-          <h1 className="mx-auto mt-6 max-w-3xl text-4xl font-bold leading-[1.1] tracking-tight text-white sm:text-6xl">
-            Host Minecraft Bedrock on{' '}
-            <span className="bg-gradient-to-r from-violet-300 via-fuchsia-300 to-cyan-300 bg-clip-text text-transparent">
-              your own PC
-            </span>
-            , control it from your phone.
-          </h1>
-          <p className="mx-auto mt-5 max-w-2xl text-sm leading-relaxed text-white/55 sm:text-base">
-            OG HOST turns a Windows laptop into a private Minecraft Bedrock hosting node. Create
-            servers, edit worlds, watch a live console, manage add-ons and versions, and share a
-            connection address with friends — all from a web panel that works anywhere. No hosting
-            subscription, ever.
-          </p>
-          <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-            <Link href="/signup" className="btn-primary w-full sm:w-auto">
-              Create your account <ArrowRight className="h-4 w-4" />
-            </Link>
-            <Link href="/login" className="btn-ghost w-full sm:w-auto">
-              I already have an account
-            </Link>
-          </div>
-          <p className="mt-4 text-[11px] text-white/35">
-            You need a Windows 10/11 computer to host and any device with a browser to control it.
-          </p>
-        </section>
-
-        <section className="grid gap-3 pb-16 sm:grid-cols-2 lg:grid-cols-4">
-          {FEATURES.map(({ icon: Icon, title, body }) => (
-            <div key={title} className="glass glass-hover p-4">
-              <div className="mb-3 grid h-9 w-9 place-items-center rounded-xl border border-white/10 bg-white/5 text-violet-300">
-                <Icon className="h-[18px] w-[18px]" />
+      <main>
+        <div className="landing-content">
+          <section className="landing-hero" aria-labelledby="hero-title">
+            <div>
+              <p className="landing-kicker">Self-hosted Minecraft Bedrock</p>
+              <h1 id="hero-title" className="landing-title">Your world.<br />Your computer.<br />Your rules.</h1>
+              <p className="landing-copy">
+                Run a Bedrock server on a Windows PC you own. Use OG HOST to manage it from your phone—without renting a game host or giving up control of your world.
+              </p>
+              <div className="landing-actions">
+                <Link href="/signup" className="btn-primary">
+                  Create your account <ArrowRight className="h-4 w-4" />
+                </Link>
+                <Link href="/login" className="btn-ghost">I already have an account</Link>
               </div>
-              <p className="text-sm font-semibold text-white/85">{title}</p>
-              <p className="mt-1.5 text-xs leading-relaxed text-white/45">{body}</p>
+              <p className="mt-4 max-w-lg text-xs leading-relaxed text-white/45">
+                You need a Windows 10/11 PC to host. The control panel works in a modern browser on phone, tablet or desktop.
+              </p>
             </div>
-          ))}
-        </section>
 
-        <section className="glass mb-20 p-5 sm:p-8">
-          <h2 className="text-lg font-semibold text-white">How it actually works</h2>
-          <ol className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {[
-              ['Create an account', 'Email + password through Supabase Auth.'],
-              ['Pair your Windows PC', 'Generate a 10-minute pairing code, paste it into the agent.'],
-              ['Create a Bedrock server', 'Pick your node, world name, game mode, player cap.'],
-              ['Invite friends', 'Start networking, then share the verified address and port.'],
-            ].map(([step, body], i) => (
-              <li key={step} className="flex gap-3">
-                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg border border-violet-400/30 bg-violet-500/12 text-xs font-bold text-violet-200">
-                  {i + 1}
-                </span>
-                <div>
-                  <p className="text-sm font-medium text-white/85">{step}</p>
-                  <p className="mt-0.5 text-xs leading-relaxed text-white/45">{body}</p>
+            <div className="console-preview" aria-label="Example Bedrock server console output">
+              <div className="console-top">
+                <div className="flex items-center gap-3">
+                  <span className="grid h-9 w-9 place-items-center rounded-lg bg-white/[.06] text-[#c6f36a]"><Cpu className="h-[18px] w-[18px]" /></span>
+                  <div>
+                    <p className="text-sm font-semibold text-white">Bedrock Dedicated Server</p>
+                    <p className="text-xs text-white/45">Example console view</p>
+                  </div>
                 </div>
-              </li>
-            ))}
-          </ol>
-        </section>
+                <span className="chip border-white/10 bg-white/[.03] text-white/65">Console</span>
+              </div>
+              <div className="py-2">
+                <div className="console-line"><time>00:00:08</time><span>Loading server properties…</span></div>
+                <div className="console-line"><time>00:00:09</time><span className="good">Server started.</span></div>
+                <div className="console-line"><time>00:00:09</time><span>IPv4 supported, port: 19132</span></div>
+                <div className="console-line"><time>00:00:10</time><span className="notice">Waiting for players</span></div>
+              </div>
+              <div className="flex items-center justify-between border-t border-white/[.08] px-4 py-3 text-xs text-white/50">
+                <span>Illustrative output · not a live server</span><span className="flex items-center gap-1.5">Read-only preview <ChevronRight className="h-3.5 w-3.5" /></span>
+              </div>
+            </div>
+          </section>
+
+          <section className="feature-section" aria-labelledby="features-title">
+            <div className="mb-6 flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+              <div>
+                <h2 id="features-title" className="text-2xl font-semibold tracking-tight text-white sm:text-3xl">Everything for your server, in one place.</h2>
+                <p className="mt-2 max-w-2xl text-sm leading-relaxed text-white/55">A control panel for the machine and world you already own.</p>
+              </div>
+              <Link href="/signup" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-[#c6f36a] hover:text-[#d4fb83]">
+                Get started <ArrowRight className="h-4 w-4" />
+              </Link>
+            </div>
+            <div className="feature-grid">
+              {FEATURES.map(({ icon: Icon, title, body }) => (
+                <article key={title} className="feature-item">
+                  <Icon className="h-5 w-5" aria-hidden="true" />
+                  <h3 className="mt-4 text-base font-semibold text-white">{title}</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-white/55">{body}</p>
+                </article>
+              ))}
+            </div>
+          </section>
+
+          <section className="steps-band" aria-labelledby="steps-title">
+            <p className="text-sm font-semibold text-[#c6f36a]">Getting started</p>
+            <h2 id="steps-title" className="mt-2 text-2xl font-semibold tracking-tight text-white sm:text-3xl">From your PC to a shared world.</h2>
+            <ol className="mt-8 grid gap-x-8 gap-y-7 sm:grid-cols-2 lg:grid-cols-4">
+              {STEPS.map(([title, body], index) => (
+                <li key={title} className="border-t border-white/10 pt-4">
+                  <span className="font-mono text-xs text-[#c6f36a]">0{index + 1}</span>
+                  <h3 className="mt-3 text-sm font-semibold text-white">{title}</h3>
+                  <p className="mt-1.5 text-sm leading-relaxed text-white/55">{body}</p>
+                </li>
+              ))}
+            </ol>
+          </section>
+        </div>
       </main>
 
-      <footer className="border-t border-white/8 px-5 py-8 text-center">
-        <p className="text-xs text-white/35">
-          OG HOST is an independent project. Not affiliated with Mojang Studios or Microsoft.
-          Minecraft Bedrock Dedicated Server is downloaded from official sources by your own node.
+      <footer className="border-t border-white/10 px-5 py-7">
+        <p className="mx-auto max-w-6xl text-xs leading-relaxed text-white/40">
+          OG HOST is an independent project and is not affiliated with Mojang Studios or Microsoft. Minecraft Bedrock Dedicated Server is downloaded from official sources by your own node.
         </p>
       </footer>
     </div>
