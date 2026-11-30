@@ -62,6 +62,23 @@ function grantsPrivilege(privileges: string, name: string): boolean {
 
 const UNTRUSTED = /\b(anon|authenticated)\b/;
 
+describe('agent pairing-attempt RPC remains atomic and service-role only', () => {
+  const pairingMigration = migrations.find((migration) => migration.file === '010_pairing_attempts.sql')?.sql ?? '';
+
+  it('increments a pairing code attempt in one database update and invalidates at five', () => {
+    expect(pairingMigration).toMatch(/set\s+attempts\s*=\s*coalesce\(attempts,\s*0\)\s*\+\s*1/i);
+    expect(pairingMigration).toMatch(/when\s+coalesce\(attempts,\s*0\)\s*\+\s*1\s*>=\s*5\s*then\s*now\(\)/i);
+    expect(pairingMigration).toMatch(/claimed_at\s+is\s+null[\s\S]*invalidated_at\s+is\s+null[\s\S]*expires_at\s*>\s*now\(\)/i);
+  });
+
+  it('does not expose the pairing-attempt RPC to browser roles', () => {
+    expect(pairingMigration).toMatch(/security\s+definer/i);
+    expect(pairingMigration).toMatch(/set\s+search_path\s*=\s*public,\s*pg_temp/i);
+    expect(pairingMigration).toMatch(/revoke\s+all\s+on\s+function[\s\S]*from\s+public,\s*anon,\s*authenticated/i);
+    expect(pairingMigration).toMatch(/grant\s+execute\s+on\s+function[\s\S]*to\s+service_role/i);
+  });
+});
+
 describe('migrations never grant dangerous privileges to untrusted roles', () => {
   it('never grants TRUNCATE to anon or authenticated', () => {
     // TRUNCATE bypasses RLS entirely. Handing it to a role that any signed-in

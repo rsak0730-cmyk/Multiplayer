@@ -18,6 +18,9 @@ public sealed class AgentOptions
     /// <summary>Short-lived pairing code shown in the web UI (XXXXXX-XXXXXX).</summary>
     public string? PairingCode { get; set; }
 
+    /// <summary>Public id for the pairing code, used to count failed claims atomically.</summary>
+    public string? PairingCodeId { get; set; }
+
     /// <summary>Long-lived node token issued at pairing time. Keep secret.</summary>
     public string? NodeToken { get; set; }
 

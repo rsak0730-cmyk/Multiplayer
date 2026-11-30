@@ -26,7 +26,7 @@ export async function GET(_request: Request, { params }: Params) {
   const supabase = await createClient();
   const { data: node, error: nodeError } = await supabase
     .from('nodes')
-    .select('*')
+    .select('id, name, hostname, operating_system, agent_version, agent_platform, status, cpu_percent, ram_total_mb, ram_available_mb, storage_total_mb, storage_available_mb, uptime_seconds, last_seen_at, created_at, revoked_at')
     .eq('id', (await params).id)
     .maybeSingle();
   if (nodeError || !node) {
@@ -114,23 +114,29 @@ export async function DELETE(request: Request, { params }: Params) {
   }
 
   const admin = createAdminClient();
-  // Revoke all tokens and mark the node revoked. The agent's next heartbeat
-  // will be rejected; the user can re-pair with a fresh code.
-  await admin
+  // Revoke the active hash first: authenticateAgent checks this row, so the
+  // device loses API access immediately even if history/event writes fail.
+  const revokedAt = new Date().toISOString();
+  const { data: revokedNode, error: revokeNodeError } = await admin
+    .from('nodes')
+    .update({ revoked_at: revokedAt, status: 'revoked', token_hash: null })
+    .eq('id', (await params).id)
+    .eq('owner_id', user!.id)
+    .is('revoked_at', null)
+    .select('id')
+    .maybeSingle();
+  if (revokeNodeError) {
+    return NextResponse.json({ error: 'Could not revoke device credentials' }, { status: 500 });
+  }
+  if (!revokedNode) {
+    return NextResponse.json({ error: 'Device credentials already changed' }, { status: 409 });
+  }
+
+  const { error: historyError } = await admin
     .from('node_tokens')
-    .update({ revoked_at: new Date().toISOString() })
+    .update({ revoked_at: revokedAt })
     .eq('node_id', (await params).id)
     .is('revoked_at', null);
-
-  await admin
-    .from('nodes')
-    .update({
-      revoked_at: new Date().toISOString(),
-      status: 'revoked',
-      token_hash: null,
-    })
-    .eq('id', (await params).id);
-
   await admin.from('node_events').insert({
     node_id: (await params).id,
     event_type: 'revoked',
@@ -146,5 +152,8 @@ export async function DELETE(request: Request, { params }: Params) {
     ipAddress: clientIp(request),
   });
 
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({
+    ok: true,
+    warning: historyError ? 'Device access is revoked, but token history could not be synchronized.' : undefined,
+  });
 }

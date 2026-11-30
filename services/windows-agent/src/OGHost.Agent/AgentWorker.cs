@@ -53,6 +53,13 @@ public sealed class AgentWorker : BackgroundService
 
         await _config.LoadAsync(stoppingToken);
 
+        if (!ControlPlaneUrlPolicy.IsAllowed(_config.Options.ControlPlaneUrl))
+        {
+            _logger.LogCritical(
+                "ControlPlaneUrl must be an absolute HTTPS URL. Plain HTTP is allowed only for localhost development; refusing to send credentials.");
+            return;
+        }
+
         if (!_config.IsPaired)
         {
             var paired = await PairAsync(stoppingToken);
@@ -117,6 +124,7 @@ public sealed class AgentWorker : BackgroundService
         _config.Options.NodeToken = result.Token;
         // The code is single-use; clear it so a restart cannot replay it.
         _config.Options.PairingCode = null;
+        _config.Options.PairingCodeId = null;
         await _config.SaveAsync(ct);
 
         _logger.LogInformation("Paired successfully as node {NodeId}", result.NodeId);
@@ -179,7 +187,8 @@ public sealed class AgentWorker : BackgroundService
                 _logger.LogDebug(ex, "Heartbeat failed (attempt {N})", _consecutiveFailures);
             }
 
-            try { await Task.Delay(interval, ct); }
+            var retryDelay = ReconnectBackoff.Delay(_consecutiveFailures, interval, TimeSpan.FromMinutes(2));
+            try { await Task.Delay(retryDelay, ct); }
             catch (OperationCanceledException) { break; }
         }
     }
@@ -274,11 +283,13 @@ public sealed class AgentWorker : BackgroundService
     private async Task PollLoopAsync(CancellationToken ct)
     {
         var interval = TimeSpan.FromSeconds(Math.Max(1, _config.Options.PollIntervalSeconds));
+        var consecutiveFailures = 0;
         while (!ct.IsCancellationRequested)
         {
             try
             {
                 var commands = await _client.PollCommandsAsync(ct);
+                consecutiveFailures = 0;
                 foreach (var command in commands)
                 {
                     // Long-running work (install, update, backup) must not block
@@ -292,10 +303,12 @@ public sealed class AgentWorker : BackgroundService
             }
             catch (Exception ex)
             {
-                _logger.LogDebug(ex, "Command poll failed; retrying");
+                consecutiveFailures++;
+                _logger.LogDebug(ex, "Command poll failed (consecutive failures: {Count}); retrying", consecutiveFailures);
             }
 
-            try { await Task.Delay(interval, ct); }
+            var retryDelay = ReconnectBackoff.Delay(consecutiveFailures, interval, TimeSpan.FromSeconds(60));
+            try { await Task.Delay(retryDelay, ct); }
             catch (OperationCanceledException) { break; }
         }
 

@@ -55,18 +55,15 @@ It runs on Windows 10/11 as a console app or a Windows Service, built on
    the Bedrock engine files, worlds and backups.
 3. Run `OGHost.Agent.exe` once. It creates `config.json` and prints
    instructions.
-4. Get a pairing code from the website → **Devices** → **Pair a device**.
-5. Edit `config.json`:
-
-   ```json
-   {
-     "ControlPlaneUrl": "<NEXT_PUBLIC_SITE_URL>",
-     "PairingCode": "ABC123-DEF456"
-   }
-   ```
-
-6. Run `OGHost.Agent.exe` again. Within a few seconds the device appears in the
-   panel as **online**.
+4. In the website → **Devices** → **Pair a device**, download the ready-to-use
+   `config.json` shown with the pairing code.
+5. Copy that file beside `OGHost.Agent.exe` (replacing the sample config) and
+   run the agent. The config includes the HTTPS control-plane URL, one-time code,
+   and pairing-code id; the agent claims it, stores the node token locally, and
+   clears the one-time values from the file.
+6. The device appears as **online only after its first authenticated heartbeat**.
+   The code expires after 10 minutes, can be claimed once, and is invalidated
+   after five wrong-code attempts when using the generated config.
 
 ### Option B — build from source
 
@@ -95,7 +92,7 @@ Remove it with `.\install-service.ps1 -Uninstall`.
 
 | Key | Default | Meaning |
 | --- | --- | --- |
-| `ControlPlaneUrl` | `http://localhost:3000` | Your deployed OG HOST website. |
+| `ControlPlaneUrl` | `http://localhost:3000` | Local development only over HTTP; deployed control planes must use HTTPS. |
 | `PairingCode` | `null` | Single-use code from the Devices page. Cleared after pairing. |
 | `NodeToken` | `null` | Long-lived credential issued at pairing. **Keep secret.** |
 | `NodeId` | `null` | Assigned by the control plane. |

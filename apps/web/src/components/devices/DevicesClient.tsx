@@ -67,6 +67,7 @@ export function DevicesClient({ initialNodes }: { initialNodes: NodeRow[] }) {
   const [nodes, setNodes] = useState<NodeRow[]>(initialNodes);
   const [pairing, setPairing] = useState(false);
   const [pairResult, setPairResult] = useState<{
+    pairing_code_id: string;
     code: string;
     expires_at: string;
   } | null>(null);
@@ -116,7 +117,7 @@ export function DevicesClient({ initialNodes }: { initialNodes: NodeRow[] }) {
       const res = await fetch('/api/nodes', { method: 'POST' });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error ?? 'Failed to create a pairing code');
-      setPairResult({ code: json.code, expires_at: json.expires_at });
+      setPairResult({ pairing_code_id: json.pairing_code_id, code: json.code, expires_at: json.expires_at });
     } catch (e) {
       setErrorText(e instanceof Error ? e.message : 'Failed');
     } finally {
@@ -129,6 +130,24 @@ export function DevicesClient({ initialNodes }: { initialNodes: NodeRow[] }) {
     void navigator.clipboard?.writeText(pairResult.code);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
+  }
+
+  function downloadPairingConfig() {
+    if (!pairResult) return;
+    const config = {
+      ControlPlaneUrl: window.location.origin,
+      PairingCode: pairResult.code,
+      PairingCodeId: pairResult.pairing_code_id,
+    };
+    const blob = new Blob([`${JSON.stringify(config, null, 2)}\n`], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'config.json';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
   }
 
   async function rename(node: NodeRow) {
@@ -257,12 +276,25 @@ export function DevicesClient({ initialNodes }: { initialNodes: NodeRow[] }) {
             {pairResult.code}
           </p>
 
+          <div className="mt-4 flex flex-wrap gap-2">
+            <button type="button" className="btn-primary" onClick={downloadPairingConfig}>
+              <Download className="h-4 w-4" /> Download ready-to-use config.json
+            </button>
+            <a
+              href="https://github.com/rsak0730-cmyk/Multiplayer/releases/latest/download/og-host-windows-agent-win-x64.zip"
+              className="btn-ghost"
+              download
+            >
+              <Download className="h-4 w-4" /> Download Windows agent
+            </a>
+          </div>
+
           <ol className="mt-4 grid gap-3 sm:grid-cols-2">
             {[
-              ['Download the agent', 'Get the latest OG HOST Agent build for Windows from this repository’s Releases, or build it with the GitHub Actions workflow.'],
-              ['Run it on the device', 'Unzip anywhere on the Windows PC (for example C:\\OGHOST) and run OGHost.Agent.exe once to create its config file.'],
-              ['Enter this code', 'Open config.json, paste the code into pairingCode, and save. Restart the agent.'],
-              ['It appears here', 'The device registers itself to your account and shows up below within seconds. No inbound ports or firewall rules are needed.'],
+              ['Download and unzip', 'Download the Windows x64 agent ZIP, then unzip it to a permanent folder such as C:\\OGHOST.'],
+              ['Install the config', 'Download the ready-to-use config.json above and copy it beside OGHost.Agent.exe, replacing the sample config if present. It contains this one-time code and this website address.'],
+              ['Run the agent', 'Double-click OGHost.Agent.exe. It securely claims the code over HTTPS, saves its node token locally, then starts reporting heartbeats.'],
+              ['Confirm connection', 'Wait up to 20 seconds. This device appears online only after its first authenticated heartbeat. No inbound ports are needed.'],
             ].map(([step, body], i) => (
               <li key={step} className="flex gap-3 rounded-xl border border-white/8 bg-black/25 px-3.5 py-3">
                 <span className="grid h-6 w-6 shrink-0 place-items-center rounded-lg border border-violet-400/30 bg-violet-500/12 text-[11px] font-bold text-violet-200">

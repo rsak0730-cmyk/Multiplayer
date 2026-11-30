@@ -28,6 +28,7 @@ public sealed class ConfigStoreTests
 
         store.Options.NodeId = "node-123";
         store.Options.NodeToken = "ogt_test_token";
+        store.Options.PairingCodeId = "pairing-id-123";
         await store.SaveAsync(CancellationToken.None);
 
         var json = await File.ReadAllTextAsync(store.Options.ConfigPath);
@@ -47,12 +48,17 @@ public sealed class ConfigStoreTests
         Assert.True(reloaded.IsPaired);
         Assert.Equal("ogt_test_token", reloaded.Options.NodeToken);
         Assert.Equal("node-123", reloaded.Options.NodeId);
+        Assert.Equal("pairing-id-123", reloaded.Options.PairingCodeId);
     }
 
     [Fact]
     public async Task Clearing_the_pairing_code_is_persisted()
     {
-        var store = TestDoubles.Config(o => o.PairingCode = "ABC123-DEF456");
+        var store = TestDoubles.Config(o =>
+        {
+            o.PairingCode = "ABC123-DEF456";
+            o.PairingCodeId = "pairing-id-123";
+        });
         await store.LoadAsync(CancellationToken.None);
 
         // Simulate a successful claim: the agent clears the single-use code.
@@ -62,6 +68,7 @@ public sealed class ConfigStoreTests
 
         var json = await File.ReadAllTextAsync(store.Options.ConfigPath);
         Assert.DoesNotContain("ABC123-DEF456", json);
+        Assert.DoesNotContain("pairing-id-123", json);
         Assert.Contains("ogt_issued", json);
         Assert.True(store.IsPaired);
     }

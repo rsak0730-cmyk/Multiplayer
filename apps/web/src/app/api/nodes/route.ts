@@ -19,7 +19,7 @@ export async function GET() {
   const supabase = await createClient();
   const { data, error: queryError } = await supabase
     .from('nodes')
-    .select('*')
+    .select('id, name, hostname, operating_system, agent_version, agent_platform, status, cpu_percent, ram_total_mb, ram_available_mb, storage_total_mb, storage_available_mb, uptime_seconds, last_seen_at, created_at, revoked_at')
     .order('created_at', { ascending: false });
   if (queryError) {
     return NextResponse.json({ error: queryError.message }, { status: 500 });
@@ -60,7 +60,7 @@ export async function POST(request: Request) {
       code_hash: codeHash,
       expires_at: new Date(Date.now() + PAIRING_CODE_TTL_MINUTES * 60_000).toISOString(),
     })
-    .select('*')
+    .select('id, expires_at')
     .single();
   if (insertError || !data) {
     return NextResponse.json(
@@ -83,5 +83,5 @@ export async function POST(request: Request) {
     code,
     expires_at: data.expires_at,
     message: `Enter this code in the OG HOST Windows Agent within ${PAIRING_CODE_TTL_MINUTES} minutes.`,
-  });
+  }, { headers: { 'Cache-Control': 'no-store' } });
 }
