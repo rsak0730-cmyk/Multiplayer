@@ -63,6 +63,7 @@ public sealed class ConfigStoreTests
 
         // Simulate a successful claim: the agent clears the single-use code.
         store.Options.PairingCode = null;
+        store.Options.PairingCodeId = null;
         store.Options.NodeToken = "ogt_issued";
         await store.SaveAsync(CancellationToken.None);
 
