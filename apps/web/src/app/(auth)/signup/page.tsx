@@ -4,8 +4,6 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { UserPlus, Loader2, AlertCircle, Eye, EyeOff } from 'lucide-react';
-import { createClient } from '@/lib/supabase/client';
-import { getSiteUrl } from '@/lib/site-url';
 import { withAuthTimeout } from '@/lib/auth-request';
 
 export default function SignupPage() {
@@ -29,24 +27,18 @@ export default function SignupPage() {
     }
 
     try {
-      const supabase = createClient();
-      const { data, error } = await withAuthTimeout(
-        supabase.auth.signUp({
-          email,
-          password,
-          options: {
-            data: { display_name: displayName || email.split('@')[0] },
-            emailRedirectTo: `${getSiteUrl()}/auth/callback`,
-          },
+      const response = await withAuthTimeout(
+        fetch('/api/auth/signup', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          credentials: 'same-origin',
+          cache: 'no-store',
+          body: JSON.stringify({ email, password, displayName }),
         }),
       );
-      if (error) {
-        setErrorText(error.message);
-        return;
-      }
-
-      if (!data.session) {
-        setErrorText('Supabase did not start a session. In Supabase, turn off Confirm email for the Email provider, then try again.');
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setErrorText(typeof result.error === 'string' ? result.error : 'Account creation failed. Please try again.');
         return;
       }
 

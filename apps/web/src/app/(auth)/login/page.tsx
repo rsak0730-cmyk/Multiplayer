@@ -4,7 +4,6 @@ import { useState, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { LogIn, Loader2, AlertCircle, Eye, EyeOff } from 'lucide-react';
-import { createClient } from '@/lib/supabase/client';
 import { withAuthTimeout } from '@/lib/auth-request';
 
 function LoginForm() {
@@ -26,12 +25,18 @@ function LoginForm() {
     setBusy(true);
     setErrorText(null);
     try {
-      const supabase = createClient();
-      const { error } = await withAuthTimeout(
-        supabase.auth.signInWithPassword({ email, password }),
+      const response = await withAuthTimeout(
+        fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          credentials: 'same-origin',
+          cache: 'no-store',
+          body: JSON.stringify({ email, password }),
+        }),
       );
-      if (error) {
-        setErrorText(error.message);
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        setErrorText(typeof result.error === 'string' ? result.error : 'Sign-in failed. Please check your details and try again.');
         return;
       }
       router.replace(next);
