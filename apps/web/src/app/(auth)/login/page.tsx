@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { LogIn, Loader2, AlertCircle } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
+import { withAuthTimeout } from '@/lib/auth-request';
 
 function LoginForm() {
   const router = useRouter();
@@ -23,15 +24,26 @@ function LoginForm() {
     event.preventDefault();
     setBusy(true);
     setErrorText(null);
-    const supabase = createClient();
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) {
-      setErrorText(error.message);
+    try {
+      const supabase = createClient();
+      const { error } = await withAuthTimeout(
+        supabase.auth.signInWithPassword({ email, password }),
+      );
+      if (error) {
+        setErrorText(error.message);
+        return;
+      }
+      router.replace(next);
+      router.refresh();
+    } catch (error) {
+      setErrorText(
+        error instanceof Error
+          ? error.message
+          : 'Sign-in could not reach the authentication service. Please try again.',
+      );
+    } finally {
       setBusy(false);
-      return;
     }
-    router.replace(next);
-    router.refresh();
   }
 
   return (

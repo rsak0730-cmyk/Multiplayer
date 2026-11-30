@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { UserPlus, Loader2, AlertCircle } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { getSiteUrl } from '@/lib/site-url';
+import { withAuthTimeout } from '@/lib/auth-request';
 
 export default function SignupPage() {
   const router = useRouter();
@@ -26,29 +27,39 @@ export default function SignupPage() {
       return;
     }
 
-    const supabase = createClient();
-    const { data, error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        data: { display_name: displayName || email.split('@')[0] },
-        emailRedirectTo: `${getSiteUrl()}/auth/callback`,
-      },
-    });
-    if (error) {
-      setErrorText(error.message);
-      setBusy(false);
-      return;
-    }
+    try {
+      const supabase = createClient();
+      const { data, error } = await withAuthTimeout(
+        supabase.auth.signUp({
+          email,
+          password,
+          options: {
+            data: { display_name: displayName || email.split('@')[0] },
+            emailRedirectTo: `${getSiteUrl()}/auth/callback`,
+          },
+        }),
+      );
+      if (error) {
+        setErrorText(error.message);
+        return;
+      }
 
-    if (!data.session) {
-      setErrorText('Supabase did not start a session. In Supabase, turn off Confirm email for the Email provider, then try again.');
-      setBusy(false);
-      return;
-    }
+      if (!data.session) {
+        setErrorText('Supabase did not start a session. In Supabase, turn off Confirm email for the Email provider, then try again.');
+        return;
+      }
 
-    router.replace('/dashboard');
-    router.refresh();
+      router.replace('/dashboard');
+      router.refresh();
+    } catch (error) {
+      setErrorText(
+        error instanceof Error
+          ? error.message
+          : 'Account creation could not reach the authentication service. Please try again.',
+      );
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
