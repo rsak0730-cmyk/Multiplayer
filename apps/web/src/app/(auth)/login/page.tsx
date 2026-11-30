@@ -2,14 +2,16 @@
 
 import { useState, Suspense } from 'react';
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { LogIn, Loader2, AlertCircle, Eye, EyeOff } from 'lucide-react';
 import { withAuthTimeout } from '@/lib/auth-request';
 
 function LoginForm() {
-  const router = useRouter();
   const params = useSearchParams();
-  const next = params.get('next') ?? '/dashboard';
+  const requestedNext = params.get('next');
+  const next = requestedNext?.startsWith('/') && !requestedNext.startsWith('//')
+    ? requestedNext
+    : '/dashboard';
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -39,8 +41,7 @@ function LoginForm() {
         setErrorText(typeof result.error === 'string' ? result.error : 'Sign-in failed. Please check your details and try again.');
         return;
       }
-      router.replace(next);
-      router.refresh();
+      window.location.replace(next);
     } catch (error) {
       setErrorText(
         error instanceof Error

@@ -6,6 +6,10 @@ import { createAuthRouteClient } from '@/lib/supabase/auth-route';
 export const runtime = 'nodejs';
 
 export async function POST(request: NextRequest) {
+  if (request.headers.get('origin') !== request.nextUrl.origin) {
+    return NextResponse.json({ error: 'Cross-origin auth request denied.' }, { status: 403 });
+  }
+
   let body: unknown;
   try {
     body = await request.json();

@@ -2,12 +2,10 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { UserPlus, Loader2, AlertCircle, Eye, EyeOff } from 'lucide-react';
 import { withAuthTimeout } from '@/lib/auth-request';
 
 export default function SignupPage() {
-  const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -42,8 +40,7 @@ export default function SignupPage() {
         return;
       }
 
-      router.replace('/dashboard');
-      router.refresh();
+      window.location.replace('/dashboard');
     } catch (error) {
       setErrorText(
         error instanceof Error
