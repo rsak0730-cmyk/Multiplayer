@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { checkRateLimit, rateLimitResponse, rateLimitRetryAfterSeconds } from '@/lib/rate-limit';
 import { withAuthTimeout } from '@/lib/auth-request';
-import { createClient } from '@/lib/supabase/server';
+import { createAuthRouteClient } from '@/lib/supabase/auth-route';
 
 export const runtime = 'nodejs';
 
@@ -34,12 +34,12 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const supabase = await createClient();
+    const { supabase, applyAuthCookies } = createAuthRouteClient(request);
     const { error } = await withAuthTimeout(
       supabase.auth.signInWithPassword({ email: normalizedEmail, password }),
     );
-    if (error) return NextResponse.json({ error: error.message }, { status: 401 });
-    return NextResponse.json({ ok: true });
+    if (error) return applyAuthCookies(NextResponse.json({ error: error.message }, { status: 401 }));
+    return applyAuthCookies(NextResponse.json({ ok: true }));
   } catch (error) {
     const message = error instanceof Error ? error.message : 'The authentication service could not be reached.';
     const timedOut = message.includes('timed out');
