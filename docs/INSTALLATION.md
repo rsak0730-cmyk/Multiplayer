@@ -174,7 +174,7 @@ Expected: `rls = true` everywhere, both `*_can_truncate = false`,
 
 ## SETUP — Supabase email/password auth
 
-One required Supabase setting: open **Authentication → Sign In / Providers → Email**, turn **Confirm email** OFF, and save. Email/password signup then creates an active session immediately; OG HOST does not require email delivery.
+In Supabase, open **Authentication → Sign In / Providers → Email**, turn **Confirm email** OFF, and save. Also turn **CAPTCHA protection** OFF in the Authentication security/attack-protection settings; OG HOST does not render or submit a CAPTCHA challenge. These settings let email/password signup create an active session immediately without email delivery or CAPTCHA.
 
 Set `NEXT_PUBLIC_SITE_URL` in Vercel to the free `vercel.app` deployment URL (no trailing slash). In Supabase, set **Authentication → URL Configuration → Site URL** to that same value and add `${NEXT_PUBLIC_SITE_URL}/auth/callback` to **Redirect URLs**. If the Vercel URL changes, update the Vercel variable and Supabase URL Configuration to match. For local development, set `NEXT_PUBLIC_SITE_URL` to your local app origin and allow its callback URL only when needed.
 
