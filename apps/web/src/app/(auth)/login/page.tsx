@@ -54,7 +54,7 @@ function LoginForm() {
   }
 
   return (
-    <div className="glass fade-in p-6 sm:p-7">
+    <div className="glass auth-card fade-in p-6 sm:p-7">
       <h1 className="text-xl font-bold text-white">Welcome back</h1>
       <p className="mt-1 text-xs leading-relaxed text-white/45">
         Sign in to manage your nodes and Minecraft Bedrock servers.

@@ -3,12 +3,12 @@ import { z } from 'zod';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { authenticateAgent } from '@/lib/auth';
 import { checkRateLimit, rateLimitResponse } from '@/lib/rate-limit';
-import { canAcceptAgentResult } from '@/lib/agent-command-result';
+import { canAcceptAgentResult, isSameAgentResult } from '@/lib/agent-command-result';
 
 const resultSchema = z.object({
   command_id: z.string().uuid(),
   status: z.enum(['completed', 'failed']),
-  result: z.unknown().optional(),
+  result: z.record(z.string(), z.unknown()).nullable().optional(),
   error_message: z.string().max(1800).nullable().optional(),
 });
 
@@ -35,7 +35,7 @@ export async function POST(request: Request) {
   const admin = createAdminClient();
   const { data: command, error: commandError } = await admin
     .from('node_commands')
-    .select('id, node_id, server_id, status')
+    .select('id, node_id, server_id, status, result, error_message')
     .eq('id', body.command_id)
     .eq('node_id', node.id)
     .maybeSingle();
@@ -47,7 +47,17 @@ export async function POST(request: Request) {
   }
   // Idempotent retry: if a prior response was lost after committing this exact
   // result, acknowledge it without rewriting terminal state.
-  if (command.status === body.status) {
+  if (['completed', 'failed'].includes(command.status)) {
+    if (!isSameAgentResult({
+      storedStatus: command.status,
+      storedResult: command.result,
+      storedError: command.error_message,
+      reportedStatus: body.status,
+      reportedResult: body.result,
+      reportedError: body.error_message,
+    })) {
+      return NextResponse.json({ error: 'Command result was already recorded differently' }, { status: 409 });
+    }
     if (body.status === 'failed' && command.server_id) {
       const { error: syncError } = await admin.from('servers')
         .update({ last_error: body.error_message ?? 'Agent reported command failure.' })
@@ -85,8 +95,15 @@ export async function POST(request: Request) {
   }
   if (!updated) {
     const { data: currentState } = await admin
-      .from('node_commands').select('status').eq('id', command.id).eq('node_id', node.id).maybeSingle();
-    if (currentState?.status === body.status) {
+      .from('node_commands').select('status, result, error_message').eq('id', command.id).eq('node_id', node.id).maybeSingle();
+    if (currentState && isSameAgentResult({
+      storedStatus: currentState.status,
+      storedResult: currentState.result,
+      storedError: currentState.error_message,
+      reportedStatus: body.status,
+      reportedResult: body.result,
+      reportedError: body.error_message,
+    })) {
       return NextResponse.json({ ok: true, already_recorded: true });
     }
     return NextResponse.json({ error: 'Command result was already recorded differently' }, { status: 409 });

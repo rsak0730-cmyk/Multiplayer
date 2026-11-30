@@ -95,6 +95,31 @@ public sealed class ControlPlaneClient
         return parsed?.Commands ?? Array.Empty<NodeCommand>();
     }
 
+    public async Task<(bool Started, string? Error)> StartCommandAsync(string commandId, CancellationToken ct)
+    {
+        using var request = Create(HttpMethod.Post, "/api/agent/commands/start");
+        request.Content = JsonContent.Create(new { command_id = commandId }, options: JsonOptions);
+        try
+        {
+            using var response = await Http.SendAsync(request, ct);
+            if (response.IsSuccessStatusCode) return (true, null);
+            var body = await response.Content.ReadAsStringAsync(ct);
+            _logger.LogWarning("Command {Id} could not start ({Status}): {Body}", commandId, (int)response.StatusCode, Truncate(body));
+            return (false, response.StatusCode == System.Net.HttpStatusCode.Conflict
+                ? "Command execution was refused because its claim or target authorization is no longer valid."
+                : $"Control plane refused command execution (HTTP {(int)response.StatusCode}).");
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not authorize start of command {Id}", commandId);
+            return (false, "Could not confirm command authorization with the control plane; command was not executed.");
+        }
+    }
+
     public async Task<bool> ReportResultAsync(
         string commandId, bool success, object? result, string? error, CancellationToken ct)
     {
@@ -112,6 +137,12 @@ public sealed class ControlPlaneClient
                 request.Content = JsonContent.Create(payload, options: JsonOptions);
                 using var response = await Http.SendAsync(request, ct);
                 if (response.IsSuccessStatusCode) return true;
+                if (response.StatusCode == System.Net.HttpStatusCode.Conflict)
+                {
+                    var conflict = await response.Content.ReadAsStringAsync(ct);
+                    _logger.LogError("Control plane rejected conflicting/terminal result for command {Id}: {Body}", commandId, Truncate(conflict));
+                    return true; // Terminal conflict: do not retry forever or overwrite the authoritative state.
+                }
                 _logger.LogWarning("Failed to report command {Id} result ({Status}), attempt {Attempt}/3",
                     commandId, (int)response.StatusCode, attempt);
             }
@@ -162,6 +193,6 @@ public sealed class ControlPlaneClient
         }
     }
 
-    private static string Truncate(string value, int max = 500) =>
+    internal static string Truncate(string value, int max = 500) =>
         value.Length <= max ? value : value[..max] + "…";
 }

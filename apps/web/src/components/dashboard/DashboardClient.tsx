@@ -8,6 +8,7 @@ import { NodeHealthCard } from '@/components/dashboard/NodeHealthCard';
 import { ActivityFeed } from '@/components/dashboard/ActivityFeed';
 import { ServerActivityList } from '@/components/dashboard/ServerActivityList';
 import { Badge } from '@/components/ui/Badge';
+import { VoxelLandscape } from '@/components/ui/VoxelLandscape';
 
 export function DashboardClient({
   email,
@@ -104,15 +105,15 @@ export function DashboardClient({
 
   return (
     <div className="fade-in flex flex-col gap-5">
-      <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-[11px] uppercase tracking-[0.18em] text-white/35">Overview</p>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-white sm:text-3xl">
-            Welcome back
-          </h1>
-          <p className="mt-1 text-xs text-white/45">{email}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+      <header className="dashboard-hero">
+        <VoxelLandscape className="dashboard-hero-scene" />
+        <div className="dashboard-hero-content flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#c6f36a]/75">Your worlds · your hardware</p>
+            <h1 className="mt-2 text-2xl font-bold tracking-tight text-white sm:text-3xl">Welcome back</h1>
+            <p className="mt-1 text-xs text-white/55">{email}</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
           {latest ? (
             <Badge tone="cyan">
               <RefreshCw className="h-3 w-3" /> Latest BDS {latest.version}
@@ -126,9 +127,10 @@ export function DashboardClient({
             <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
             {refreshing ? 'Refreshing…' : 'Refresh'}
           </button>
-          <Link href="/servers/new" className="btn-primary !min-h-10 !px-3.5 !py-2 text-xs sm:text-sm">
-            <Plus className="h-4 w-4" /> New server
-          </Link>
+            <Link href="/servers/new" className="btn-primary !min-h-10 !px-3.5 !py-2 text-xs sm:text-sm">
+              <Plus className="h-4 w-4" /> New server
+            </Link>
+          </div>
         </div>
       </header>
 

@@ -4,6 +4,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { requireUser } from '@/lib/auth';
 import { checkRateLimit, rateLimitResponse } from '@/lib/rate-limit';
 import { auditLog, clientIp } from '@/lib/audit';
+import { isNodeOnline } from '@/lib/commands';
 
 export const runtime = 'nodejs';
 
@@ -95,15 +96,41 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
   }
 
   const admin = createAdminClient();
-  // Tell the node to stop + remove the directory before the row cascades away.
-  await admin.from('node_commands').insert({
-    node_id: server.node_id,
-    server_id: server.id,
+  const { data: node } = await admin
+    .from('nodes')
+    .select('id, owner_id, last_seen_at, revoked_at')
+    .eq('id', server.node_id)
+    .eq('owner_id', user!.id)
+    .maybeSingle();
+  if (!node || !isNodeOnline(node)) {
+    return NextResponse.json({
+      error: 'The hosting device is offline. Reconnect it before deleting this server so its local files can be removed safely.',
+      code: 'NODE_OFFLINE',
+    }, { status: 409 });
+  }
+
+  // The server row cascades on delete, so preserve the command as a node-level
+  // operation and pass the already-authorized target id in its allowlisted payload.
+  const { error: queueError } = await admin.from('node_commands').insert({
+    node_id: node.id,
+    server_id: null,
     command_type: 'delete_server',
-    payload: { remove_files: true },
+    payload: { server_id: server.id, remove_files: true },
     status: 'pending',
   });
-  await admin.from('servers').delete().eq('id', server.id);
+  if (queueError) return NextResponse.json({ error: 'Could not queue server file removal' }, { status: 500 });
+
+  const { error: deleteError } = await admin.from('servers').delete().eq('id', server.id);
+  if (deleteError) {
+    await admin.from('node_commands')
+      .update({ status: 'cancelled', completed_at: new Date().toISOString(), error_message: 'Server record deletion failed; cleanup was cancelled.' })
+      .eq('node_id', node.id)
+      .is('server_id', null)
+      .eq('command_type', 'delete_server')
+      .contains('payload', { server_id: server.id })
+      .eq('status', 'pending');
+    return NextResponse.json({ error: 'Could not delete server record; local files were not removed.' }, { status: 500 });
+  }
 
   await auditLog({
     ownerId: user!.id,

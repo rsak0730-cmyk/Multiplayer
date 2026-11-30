@@ -53,7 +53,7 @@ export default function SignupPage() {
   }
 
   return (
-    <div className="glass fade-in p-6 sm:p-7">
+    <div className="glass auth-card fade-in p-6 sm:p-7">
       <h1 className="text-xl font-bold text-white">Create your account</h1>
       <p className="mt-1 text-xs leading-relaxed text-white/45">
         Free forever. You bring the Windows machine; OG HOST brings the control panel.

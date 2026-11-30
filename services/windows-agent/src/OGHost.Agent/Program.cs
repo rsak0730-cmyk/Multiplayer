@@ -37,6 +37,7 @@ builder.Configuration
 builder.Services.Configure<AgentOptions>(builder.Configuration.GetSection(AgentOptions.SectionName));
 
 builder.Services.AddSingleton<AgentConfigStore>();
+builder.Services.AddSingleton<CommandResultOutbox>();
 builder.Services.AddSingleton<HardwareMonitor>();
 builder.Services.AddSingleton<BdsInstaller>();
 builder.Services.AddSingleton<BdsVersionDiscovery>();

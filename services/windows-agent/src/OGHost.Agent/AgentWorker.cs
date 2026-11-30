@@ -20,6 +20,7 @@ public sealed class AgentWorker : BackgroundService
     private readonly ControlPlaneClient _client;
     private readonly HardwareMonitor _hardware;
     private readonly CommandDispatcher _dispatcher;
+    private readonly CommandResultOutbox _resultOutbox;
     private readonly ServerProcessManager _processes;
     private readonly BdsInstaller _installer;
     private readonly NetworkManager _network;
@@ -31,6 +32,7 @@ public sealed class AgentWorker : BackgroundService
         ControlPlaneClient client,
         HardwareMonitor hardware,
         CommandDispatcher dispatcher,
+        CommandResultOutbox resultOutbox,
         ServerProcessManager processes,
         BdsInstaller installer,
         NetworkManager network,
@@ -40,6 +42,7 @@ public sealed class AgentWorker : BackgroundService
         _client = client;
         _hardware = hardware;
         _dispatcher = dispatcher;
+        _resultOutbox = resultOutbox;
         _processes = processes;
         _installer = installer;
         _network = network;
@@ -288,6 +291,7 @@ public sealed class AgentWorker : BackgroundService
         {
             try
             {
+                await FlushCommandResultsAsync(ct);
                 var commands = await _client.PollCommandsAsync(ct);
                 consecutiveFailures = 0;
                 foreach (var command in commands)
@@ -316,6 +320,18 @@ public sealed class AgentWorker : BackgroundService
         // Stop servers safely rather than leaving orphaned processes.
         _logger.LogInformation("Agent stopping; shutting down managed servers safely…");
         await _processes.StopAllAsync(CancellationToken.None);
+    }
+
+    private async Task FlushCommandResultsAsync(CancellationToken ct)
+    {
+        var pending = await _resultOutbox.ReadPendingAsync(ct);
+        foreach (var (path, item) in pending.Take(5))
+        {
+            var delivered = await _client.ReportResultAsync(
+                item.CommandId, item.Success, item.Result, item.Error, ct);
+            if (!delivered) break;
+            await _resultOutbox.AcknowledgeAsync(path, ct);
+        }
     }
 
     // ------------------------------------------------------------------
