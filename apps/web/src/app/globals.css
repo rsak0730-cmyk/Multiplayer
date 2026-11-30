@@ -35,6 +35,11 @@ body::after { content: none; }
 ::selection { background: rgba(198, 243, 106, 0.28); color: var(--text); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 a { text-underline-offset: 3px; }
+/* Prevent delayed synthetic clicks on touchscreens and make every interactive
+   control feel clickable, including compact icon buttons without .btn styles. */
+a, button, [role="button"] { touch-action: manipulation; }
+button:not(:disabled), [role="button"] { cursor: pointer; }
+button:disabled { cursor: not-allowed; }
 
 @layer components {
   .glass {
