@@ -3,8 +3,9 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { UserPlus, Loader2, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { UserPlus, Loader2, AlertCircle } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
+import { getSiteUrl } from '@/lib/site-url';
 
 export default function SignupPage() {
   const router = useRouter();
@@ -13,7 +14,6 @@ export default function SignupPage() {
   const [displayName, setDisplayName] = useState('');
   const [busy, setBusy] = useState(false);
   const [errorText, setErrorText] = useState<string | null>(null);
-  const [needsConfirm, setNeedsConfirm] = useState(false);
 
   async function onSubmit(event: React.FormEvent) {
     event.preventDefault();
@@ -30,7 +30,10 @@ export default function SignupPage() {
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
-      options: { data: { display_name: displayName || email.split('@')[0] } },
+      options: {
+        data: { display_name: displayName || email.split('@')[0] },
+        emailRedirectTo: `${getSiteUrl()}/auth/callback`,
+      },
     });
     if (error) {
       setErrorText(error.message);
@@ -38,34 +41,14 @@ export default function SignupPage() {
       return;
     }
 
-    // If Supabase email confirmation is enabled, there is no session yet.
     if (!data.session) {
-      setNeedsConfirm(true);
+      setErrorText('Supabase did not start a session. In Supabase, turn off Confirm email for the Email provider, then try again.');
       setBusy(false);
       return;
     }
 
     router.replace('/dashboard');
     router.refresh();
-  }
-
-  if (needsConfirm) {
-    return (
-      <div className="glass fade-in p-6 sm:p-7 text-center">
-        <div className="mx-auto mb-4 grid h-12 w-12 place-items-center rounded-2xl border border-emerald-400/30 bg-emerald-500/12 text-emerald-300">
-          <CheckCircle2 className="h-6 w-6" />
-        </div>
-        <h1 className="text-lg font-bold text-white">Check your email</h1>
-        <p className="mx-auto mt-2 max-w-sm text-xs leading-relaxed text-white/50">
-          We sent a confirmation link to <span className="text-white/80">{email}</span>. Open it to
-          activate your account, then sign in. If your Supabase project has email confirmation
-          disabled, you can sign in right away.
-        </p>
-        <Link href="/login" className="btn-primary mt-6 w-full">
-          Go to sign in
-        </Link>
-      </div>
-    );
   }
 
   return (

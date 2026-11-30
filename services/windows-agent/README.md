@@ -60,7 +60,7 @@ It runs on Windows 10/11 as a console app or a Windows Service, built on
 
    ```json
    {
-     "ControlPlaneUrl": "https://your-app.vercel.app",
+     "ControlPlaneUrl": "<NEXT_PUBLIC_SITE_URL>",
      "PairingCode": "ABC123-DEF456"
    }
    ```

@@ -12,7 +12,7 @@ public sealed class AgentOptions
 {
     public const string SectionName = "Agent";
 
-    /// <summary>Base URL of the OG HOST web control plane, e.g. https://og-host.vercel.app</summary>
+    /// <summary>Base URL of the OG HOST web control plane; set it to the configured NEXT_PUBLIC_SITE_URL.</summary>
     public string ControlPlaneUrl { get; set; } = "http://localhost:3000";
 
     /// <summary>Short-lived pairing code shown in the web UI (XXXXXX-XXXXXX).</summary>

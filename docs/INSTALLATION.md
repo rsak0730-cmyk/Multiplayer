@@ -172,18 +172,15 @@ Expected: `rls = true` everywhere, both `*_can_truncate = false`,
 
 ---
 
+## SETUP — Supabase email/password auth
+
+In Supabase, open **Authentication → Sign In / Providers → Email**, turn **Confirm email** OFF, and save. Also turn **CAPTCHA protection** OFF in the Authentication security/attack-protection settings; OG HOST does not render or submit a CAPTCHA challenge. These settings let email/password signup create an active session immediately without email delivery or CAPTCHA.
+
+Set `NEXT_PUBLIC_SITE_URL` in Vercel to the free `vercel.app` deployment URL (no trailing slash). In Supabase, set **Authentication → URL Configuration → Site URL** to that same value and add `${NEXT_PUBLIC_SITE_URL}/auth/callback` to **Redirect URLs**. If the Vercel URL changes, update the Vercel variable and Supabase URL Configuration to match. For local development, set `NEXT_PUBLIC_SITE_URL` to your local app origin and allow its callback URL only when needed.
+
 ## Step 2 — Supabase auth settings
 
-1. **Authentication → Providers → Email**: enable it.
-2. **Email confirmation**: your choice.
-   - *Enabled* — safer; the signup page shows "check your email" and waits.
-   - *Disabled* — instant sign-in, better while you are testing alone.
-3. **Authentication → URL Configuration**:
-   - Site URL: your Vercel domain, e.g. `https://og-host.vercel.app`
-     (use `http://localhost:3000` while developing locally).
-   - Redirect URLs: add both the production domain and `http://localhost:3000/auth/callback`.
-4. **Authentication → Policies** (optional but recommended): the default
-   `auth.users` policies are fine. OG HOST creates `profiles` rows on demand.
+Complete the required **SETUP** above. **Authentication → Policies** is optional; the default `auth.users` policies are fine. OG HOST creates `profiles` rows on demand.
 
 ---
 
@@ -315,7 +312,7 @@ files to it automatically.
 
    ```json
    {
-     "ControlPlaneUrl": "https://og-host.vercel.app",
+     "ControlPlaneUrl": "<NEXT_PUBLIC_SITE_URL>",
      "PairingCode": "K7M2QP-9RT4XN"
    }
    ```
@@ -326,7 +323,7 @@ files to it automatically.
    ```
    Claiming pairing code K7****XN…
    Paired successfully as node <uuid>
-   Paired as node <uuid>. Connecting to https://og-host.vercel.app
+   Paired as node <uuid>. Connecting to the configured control-plane URL.
    ```
 
 5. Refresh **Devices** in the browser. Your computer should appear as
@@ -339,7 +336,7 @@ files to it automatically.
 | `Pairing failed (404)` | Code already used, or mistyped. Generate a new one. |
 | `Pairing failed (410)` | Code expired. Generate a new one. |
 | `Control plane rejected the node token` | Token was rotated or the node revoked. Re-pair, or paste the new token from Devices → New token. |
-| Five heartbeats failed | `ControlPlaneUrl` is wrong, or the machine cannot reach it. Test with `curl https://your-app.vercel.app`. |
+| Five heartbeats failed | `ControlPlaneUrl` is wrong, or the machine cannot reach it. Test by opening the URL copied from `NEXT_PUBLIC_SITE_URL`. |
 | Device shows offline after working | The agent stopped. Install it as a service (next step). |
 
 ### Run it as a service (survives restarts)
