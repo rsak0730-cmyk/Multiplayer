@@ -4,9 +4,9 @@
 
 :root {
   color-scheme: dark;
-  --canvas: #101210;
-  --surface: #181b18;
-  --raised: #20241f;
+  --canvas: #0c110f;
+  --surface: #131a16;
+  --raised: #1b251e;
   --accent: #c6f36a;
   --accent-ink: #1b2410;
   --cyan: #85c8d0;
@@ -30,11 +30,16 @@ body {
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
-body::before { content: none; }
-body::after { content: none; }
+body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(ellipse at 75% 0%, rgba(91,142,79,.13), transparent 40%), radial-gradient(ellipse at 5% 65%, rgba(56,112,105,.08), transparent 34%), linear-gradient(180deg,#0c110f 0%,#0b100e 100%); }
+body::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: .11; background-image: linear-gradient(rgba(211,239,191,.08) 1px,transparent 1px),linear-gradient(90deg,rgba(211,239,191,.08) 1px,transparent 1px); background-size: 48px 48px; mask-image: linear-gradient(to bottom,black,transparent 82%); }
 ::selection { background: rgba(198, 243, 106, 0.28); color: var(--text); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 a { text-underline-offset: 3px; }
+/* Prevent delayed synthetic clicks on touchscreens and make every interactive
+   control feel clickable, including compact icon buttons without .btn styles. */
+a, button, [role="button"] { touch-action: manipulation; }
+button:not(:disabled), [role="button"] { cursor: pointer; }
+button:disabled { cursor: not-allowed; }
 
 @layer components {
   .glass {
@@ -140,6 +145,40 @@ a { text-underline-offset: 3px; }
   .feature-grid { grid-template-columns:1fr; }
   .feature-item { padding:20px 0; }
 }
+/* Immersive, CSS-only block-world scenery used as a quiet backdrop, never as data. */
+.voxel-landscape { position:relative; isolation:isolate; width:100%; height:100%; min-height:260px; overflow:hidden; border:1px solid rgba(208,238,180,.12); border-radius:24px; background:linear-gradient(180deg,#14251e 0%,#274b39 56%,#6b7841 100%); box-shadow:0 30px 90px -45px rgba(0,0,0,.9),inset 0 0 80px rgba(4,13,9,.3); }
+.voxel-sky { position:absolute; inset:0; opacity:.78; background:radial-gradient(ellipse at 56% 46%,rgba(205,238,154,.24),transparent 45%),linear-gradient(180deg,transparent 48%,rgba(15,37,28,.28)); }
+.voxel-moon { position:absolute; width:54px;height:54px;right:18%;top:15%;background:#d7f5a1;box-shadow:0 0 44px rgba(198,243,106,.26);clip-path:polygon(20% 0,80% 0,80% 10%,100% 10%,100% 80%,80% 80%,80% 100%,20% 100%,20% 90%,0 90%,0 20%,20% 20%);opacity:.82; }
+.voxel-cloud { position:absolute;height:13px;background:rgba(192,226,188,.22);box-shadow:14px -13px 0 rgba(192,226,188,.22),28px -13px 0 rgba(192,226,188,.22),42px 0 0 rgba(192,226,188,.22); }
+.voxel-cloud-one { width:42px;top:31%;left:14%; }.voxel-cloud-two { width:28px;top:20%;left:52%;transform:scale(.68); }
+.voxel-island { position:absolute; width:270px;height:170px;left:50%;bottom:13%;transform:translateX(-50%);filter:drop-shadow(0 22px 18px rgba(0,0,0,.35)); }
+.voxel-island i { position:absolute;display:block;font-style:normal; }
+.voxel-grass { left:16%;top:47%;width:72%;height:35px;background:linear-gradient(180deg,#a4bc5c 0 38%,#627d3d 39% 100%);clip-path:polygon(10% 0,90% 0,100% 30%,91% 68%,78% 100%,19% 100%,0 66%,0 28%); }
+.voxel-dirt { background:#684932;clip-path:polygon(0 0,100% 0,100% 70%,80% 70%,80% 100%,15% 100%,15% 72%,0 72%); }
+.voxel-dirt-one { left:22%;top:77%;width:64%;height:37px; }.voxel-dirt-two { left:34%;top:96%;width:42%;height:23px;background:#4c392c; }
+.voxel-water { right:3%;top:56%;width:31%;height:30px;background:linear-gradient(180deg,#70b8a0,#397d75);clip-path:polygon(15% 0,100% 0,100% 75%,83% 75%,83% 100%,0 100%,0 24%);opacity:.9; }
+.voxel-tree-trunk { left:48%;top:28%;width:17px;height:50px;background:#765239;box-shadow:5px 0 rgba(42,55,34,.25); }
+.voxel-tree-top { left:36%;top:7%;width:43px;height:50px;background:#8aa94c;clip-path:polygon(28% 0,72% 0,72% 18%,100% 18%,100% 72%,82% 72%,82% 100%,18% 100%,18% 78%,0 78%,0 25%,28% 25%);box-shadow:inset -8px -4px rgba(39,75,44,.3); }
+.voxel-stone { left:25%;top:42%;width:22px;height:22px;background:#99a590;box-shadow:7px 7px 0 #6c796d; }
+.voxel-flower { left:72%;top:39%;width:8px;height:8px;background:#f2d487;box-shadow:0 8px 0 -2px #456d3d; }
+.voxel-pixel { position:absolute;width:12px;height:12px;background:#cbef82;opacity:.48;box-shadow:14px 0 rgba(203,239,130,.2),0 14px rgba(203,239,130,.16); }.voxel-pixel-one { top:58%;left:22%; }.voxel-pixel-two { top:69%;right:17%;transform:scale(.7); }
+.dashboard-hero { position:relative;isolation:isolate;overflow:hidden;min-height:230px;padding:26px;border:1px solid rgba(208,238,180,.14);border-radius:22px;background:linear-gradient(110deg,rgba(19,29,23,.98) 0%,rgba(19,29,23,.93) 46%,rgba(23,48,37,.56) 100%);box-shadow:0 18px 55px -40px #000; }
+.dashboard-hero-scene { position:absolute;z-index:0;right:0;top:0;width:48%;height:100%;min-height:230px;opacity:.9;mask-image:linear-gradient(to right,transparent 0%,black 38%);border:0;border-radius:0;box-shadow:none; }
+.dashboard-hero-content { position:relative;max-width:620px; }
+.auth-scene { position:absolute;inset:0;opacity:.9;border:0;border-radius:0;box-shadow:none; }
+.auth-pitch { position:relative;z-index:1; }
+.auth-panel { position:relative;isolation:isolate;overflow:hidden;background:rgba(13,19,15,.8); }
+.auth-card { border-color:rgba(198,243,106,.16);background:linear-gradient(145deg,rgba(24,34,27,.97),rgba(15,22,18,.98));box-shadow:0 28px 80px -50px rgba(0,0,0,.95),inset 0 1px rgba(255,255,255,.04); }
+.auth-panel::before { content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse at 70% 40%,rgba(110,154,71,.1),transparent 56%);pointer-events:none; }
+.brand-mark { border-radius:9px;background:linear-gradient(145deg,#d4fa86,#9dc95a);box-shadow:0 5px 18px rgba(157,201,90,.16); }
+.glass { background:linear-gradient(145deg,rgba(25,35,28,.94),rgba(17,24,19,.96));border-color:rgba(212,238,197,.1);box-shadow:0 14px 35px -28px rgba(0,0,0,.95),inset 0 1px rgba(255,255,255,.025); }
+.nav-link-active { color:#d4fa86;background:linear-gradient(90deg,rgba(177,222,104,.13),rgba(177,222,104,.035));box-shadow:inset 2px 0 #c6f36a; }
+@media (max-width: 640px) {
+  .dashboard-hero { min-height:210px;padding:20px; }
+  .dashboard-hero-scene { width:70%;opacity:.55;mask-image:linear-gradient(to right,transparent 0%,black 65%); }
+  .voxel-island { transform:translateX(-50%) scale(.8);transform-origin:bottom center; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,*::before,*::after { scroll-behavior:auto !important;animation-duration:.001ms !important;animation-iteration-count:1 !important;transition-duration:.001ms !important; }
 }

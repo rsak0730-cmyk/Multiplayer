@@ -303,22 +303,15 @@ files to it automatically.
 
 ## Step 5 — Pair your Windows computer
 
-1. In the website, go to **Devices** and press **Generate a pairing code**. A
-   code like `K7M2QP-9RT4XN` appears. It expires in **10 minutes**, works
-   **once**, and allows **5 attempts**.
-2. On the Windows machine, run `OGHost.Agent.exe` once. It creates
-   `config.json` next to itself and prints instructions.
-3. Edit `config.json`:
-
-   ```json
-   {
-     "ControlPlaneUrl": "<NEXT_PUBLIC_SITE_URL>",
-     "PairingCode": "K7M2QP-9RT4XN"
-   }
-   ```
-
-   Use your **real** Vercel domain. No trailing slash needed.
-4. Run `OGHost.Agent.exe` again. Watch for:
+1. In the website, go to **Devices** → **Pair a device**. The code expires in
+   **10 minutes**, works **once**, and the ready-to-use config tracks up to **5
+   wrong-code attempts**.
+2. Download the Windows x64 agent ZIP and unzip it to a permanent folder.
+3. Download the ready-to-use `config.json` from the pairing card and copy it
+   beside `OGHost.Agent.exe`, replacing the sample file if present. It contains
+   the current HTTPS site origin, the one-time code, and its public pairing id;
+   no manual URL or code editing is required.
+4. Run `OGHost.Agent.exe`. Watch for:
 
    ```
    Claiming pairing code K7****XN…

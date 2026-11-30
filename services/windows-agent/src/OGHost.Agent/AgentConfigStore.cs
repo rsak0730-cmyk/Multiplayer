@@ -53,6 +53,7 @@ public sealed class AgentConfigStore
             // file left it at the default; otherwise the file is authoritative.
             var merged = Options;
             merged.PairingCode = FirstNonEmpty(loaded.PairingCode, merged.PairingCode);
+            merged.PairingCodeId = FirstNonEmpty(loaded.PairingCodeId, merged.PairingCodeId);
             merged.NodeToken = FirstNonEmpty(loaded.NodeToken, merged.NodeToken);
             merged.NodeId = FirstNonEmpty(loaded.NodeId, merged.NodeId);
             merged.ControlPlaneUrl = FirstNonEmpty(loaded.ControlPlaneUrl, merged.ControlPlaneUrl)

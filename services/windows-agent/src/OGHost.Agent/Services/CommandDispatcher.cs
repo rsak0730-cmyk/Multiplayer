@@ -18,6 +18,7 @@ public sealed class CommandDispatcher
     private readonly ILogger<CommandDispatcher> _logger;
     private readonly AgentConfigStore _config;
     private readonly ControlPlaneClient _client;
+    private readonly CommandResultOutbox _resultOutbox;
     private readonly BdsInstaller _installer;
     private readonly BdsVersionDiscovery _discovery;
     private readonly ServerProcessManager _processes;
@@ -26,6 +27,7 @@ public sealed class CommandDispatcher
     private readonly AddonInstaller _addons;
     private readonly NetworkManager _network;
     private readonly IHttpClientFactory _httpFactory;
+    private readonly CommandExecutionGuard _executionGuard = new();
 
     private HttpClient Http => _httpFactory.CreateClient(HttpClients.Transfers);
 
@@ -34,6 +36,7 @@ public sealed class CommandDispatcher
     public CommandDispatcher(
         AgentConfigStore config,
         ControlPlaneClient client,
+        CommandResultOutbox resultOutbox,
         BdsInstaller installer,
         BdsVersionDiscovery discovery,
         ServerProcessManager processes,
@@ -46,6 +49,7 @@ public sealed class CommandDispatcher
     {
         _config = config;
         _client = client;
+        _resultOutbox = resultOutbox;
         _installer = installer;
         _discovery = discovery;
         _processes = processes;
@@ -94,22 +98,34 @@ public sealed class CommandDispatcher
 
     public async Task ExecuteAsync(NodeCommand command, CancellationToken ct)
     {
-        if (!_handlers.TryGetValue(command.CommandType, out var handler))
+        if (!_executionGuard.TryStart(command.Id))
         {
-            await Fail(command.Id,
-                $"Command '{command.CommandType}' is not in this agent's allowlist and was refused.");
+            _logger.LogWarning("Ignoring duplicate delivery of command {Id} in this agent process", command.Id);
             return;
         }
 
-        var serverId = command.ServerId;
-        _logger.LogInformation("Executing {Type} (command {Id}, server {Server})",
-            command.CommandType, command.Id, serverId ?? "none");
-
         try
         {
+            if (!_handlers.TryGetValue(command.CommandType, out var handler))
+            {
+                await Fail(command.Id,
+                    $"Command '{command.CommandType}' is not in this agent's allowlist and was refused.");
+                return;
+            }
+
+            var (started, authorizationError) = await _client.StartCommandAsync(command.Id, ct);
+            if (!started)
+            {
+                await Fail(command.Id, authorizationError ?? "Execution authorization failed; command was not run.");
+                return;
+            }
+
+            var serverId = command.ServerId;
+            _logger.LogInformation("Executing {Type} (command {Id}, server {Server})",
+                command.CommandType, command.Id, serverId ?? "none");
             var payload = new CommandPayload(command.Payload);
             var result = await handler(command, payload, ct);
-            await _client.ReportResultAsync(command.Id, true, result ?? new { }, null, ct);
+            await ReportOrQueueAsync(command.Id, true, result ?? new { }, null, ct);
         }
         catch (CommandException ex)
         {
@@ -121,10 +137,45 @@ public sealed class CommandDispatcher
             _logger.LogError(ex, "Command {Id} threw", command.Id);
             await Fail(command.Id, ex.Message);
         }
+        finally
+        {
+            _executionGuard.Finish(command.Id);
+        }
     }
 
-    private async Task Fail(string commandId, string message) =>
-        await _client.ReportResultAsync(commandId, false, null, message, CancellationToken.None);
+    private Task Fail(string commandId, string message) =>
+        ReportOrQueueAsync(commandId, false, null, message, CancellationToken.None);
+
+    private async Task ReportOrQueueAsync(string commandId, bool success, object? result, string? error, CancellationToken ct)
+    {
+        string? path = null;
+        try
+        {
+            // Persist before any network request so a lost response or service restart
+            // cannot silently discard a completed result.
+            path = await _resultOutbox.EnqueueAsync(commandId, success, result, error, CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogCritical(ex, "Could not persist command {Id} result locally; attempting immediate delivery", commandId);
+        }
+
+        try
+        {
+            if (await _client.ReportResultAsync(commandId, success, result, error, ct))
+            {
+                if (path is not null) await _resultOutbox.AcknowledgeAsync(path, CancellationToken.None);
+                return;
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not report command {Id}; its local result will be retried after reconnect", commandId);
+        }
+
+        if (path is not null)
+            _logger.LogWarning("Saved command {Id} result locally; it will be retried after the control plane reconnects.", commandId);
+    }
 
     private string RequireServerId(NodeCommand command) =>
         command.ServerId ?? throw new CommandException("This command requires a server id.");
@@ -765,7 +816,10 @@ public sealed class CommandDispatcher
 
     private Task<object?> DeleteServer(NodeCommand command, CommandPayload payload, CancellationToken ct)
     {
-        var serverId = RequireServerId(command);
+        var serverId = command.ServerId ?? payload.String("server_id");
+        if (!Guid.TryParse(serverId, out var parsedServerId))
+            throw new CommandException("Server cleanup command is missing a valid server id.");
+        serverId = parsedServerId.ToString();
         _processes.ForceStop(serverId);
 
         if (!payload.Bool("remove_files", true))

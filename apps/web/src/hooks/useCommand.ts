@@ -7,7 +7,8 @@ export type CommandState =
   | { kind: 'queued'; commandId: string; message?: string }
   | { kind: 'running'; commandId: string }
   | { kind: 'completed'; commandId: string; result: Record<string, unknown> | null }
-  | { kind: 'failed'; commandId: string; error: string };
+  | { kind: 'failed'; commandId: string; error: string }
+  | { kind: 'unconfirmed'; commandId: string; message: string };
 
 /**
  * Track an enqueued agent command until it completes. Polls
@@ -34,10 +35,10 @@ export function useCommand(serverId: string) {
         if (Date.now() - startedAt.current > 5 * 60_000) {
           stop();
           setState({
-            kind: 'failed',
+            kind: 'unconfirmed',
             commandId,
-            error:
-              'Timed out waiting for the node to answer. Check that the OG HOST Agent is running on that computer.',
+            message:
+              'No final result arrived within five minutes. The command may still be running; check the server status before retrying.',
           });
           return;
         }
@@ -55,12 +56,12 @@ export function useCommand(serverId: string) {
           } else if (cmd.status === 'completed') {
             stop();
             setState({ kind: 'completed', commandId, result: cmd.result });
-          } else if (cmd.status === 'failed' || cmd.status === 'cancelled') {
+          } else if (cmd.status === 'failed' || cmd.status === 'cancelled' || cmd.status === 'expired') {
             stop();
             setState({
               kind: 'failed',
               commandId,
-              error: cmd.error_message ?? 'The node reported a failure.',
+              error: cmd.error_message ?? (cmd.status === 'expired' ? 'The command expired before execution started.' : 'The node reported a failure.'),
             });
           }
         } catch {

@@ -7,6 +7,7 @@ import {
   Gauge,
   Globe2,
   ArrowRight,
+  Download,
   TerminalSquare,
   DatabaseBackup,
   RefreshCw,
@@ -63,9 +64,16 @@ export default function LandingPage() {
                   Create your account <ArrowRight className="h-4 w-4" />
                 </Link>
                 <Link href="/login" className="btn-ghost">I already have an account</Link>
+                <a
+                  href="https://github.com/rsak0730-cmyk/Multiplayer/releases/latest/download/og-host-windows-agent-win-x64.zip"
+                  className="btn-ghost"
+                  download
+                >
+                  <Download className="h-4 w-4" /> Download Windows app
+                </a>
               </div>
               <p className="mt-4 max-w-lg text-xs leading-relaxed text-white/45">
-                You need a Windows 10/11 PC to host. The control panel works in a modern browser on phone, tablet or desktop.
+                Windows 10/11 · x64 · latest stable agent ZIP. Download starts directly; unzip it on the PC you want to host from. You need a Windows PC to host, while the control panel works in a modern browser on phone, tablet or desktop.
               </p>
             </div>
 

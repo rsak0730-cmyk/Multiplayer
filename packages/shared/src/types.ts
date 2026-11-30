@@ -120,8 +120,9 @@ export interface NodeCommandRecord {
   server_id: string | null;
   command_type: string;
   payload: Record<string, unknown>;
-  status: 'pending' | 'claimed' | 'running' | 'completed' | 'failed' | 'cancelled';
+  status: 'pending' | 'claimed' | 'running' | 'completed' | 'failed' | 'cancelled' | 'expired';
   claimed_at: string | null;
+  expires_at: string;
   started_at: string | null;
   completed_at: string | null;
   result: Record<string, unknown> | null;

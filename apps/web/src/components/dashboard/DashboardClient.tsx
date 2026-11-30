@@ -1,13 +1,14 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Plus, RefreshCw, Blocks, Info } from 'lucide-react';
+import { Plus, RefreshCw, Blocks, Info, CircleAlert } from 'lucide-react';
 import { StatGrid, VersionWarning } from '@/components/dashboard/StatGrid';
 import { NodeHealthCard } from '@/components/dashboard/NodeHealthCard';
 import { ActivityFeed } from '@/components/dashboard/ActivityFeed';
 import { ServerActivityList } from '@/components/dashboard/ServerActivityList';
 import { Badge } from '@/components/ui/Badge';
+import { VoxelLandscape } from '@/components/ui/VoxelLandscape';
 
 export function DashboardClient({
   email,
@@ -33,7 +34,8 @@ export function DashboardClient({
   latestVersion: { version: string; channel: string; discoveredAt: string } | null;
   versionDiscoveryFailed: boolean;
 }) {
-  // Live refresh: re-fetch the dashboard API every 15s so numbers stay real.
+  // Keep overview data fresh without allowing slow requests to pile up and make
+  // the page feel laggy. Refresh is also available on demand, with visible feedback.
   const [live, setLive] = useState<{
     totals: typeof totals;
     nodes: typeof nodes;
@@ -42,26 +44,47 @@ export function DashboardClient({
     latest_bds_version: typeof latestVersion;
     version_discovery_failed: boolean;
   } | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshError, setRefreshError] = useState(false);
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+  const inFlight = useRef(false);
+  const alive = useRef(true);
+
+  const refresh = useCallback(async () => {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setRefreshing(true);
+    setRefreshError(false);
+    try {
+      const res = await fetch('/api/dashboard', {
+        cache: 'no-store',
+        signal: AbortSignal.timeout(12_000),
+      });
+      if (!res.ok) throw new Error('Dashboard refresh failed');
+      const json = await res.json();
+      if (alive.current) {
+        setLive(json);
+        setLastUpdated(new Date());
+      }
+    } catch {
+      if (alive.current) setRefreshError(true);
+    } finally {
+      inFlight.current = false;
+      if (alive.current) setRefreshing(false);
+    }
+  }, []);
 
   useEffect(() => {
-    let cancelled = false;
-    const tick = async () => {
-      try {
-        const res = await fetch('/api/dashboard', { cache: 'no-store' });
-        if (!res.ok) return;
-        const json = await res.json();
-        if (!cancelled) setLive(json);
-      } catch {
-        /* ignore transient errors */
-      }
-    };
-    void tick();
-    const id = setInterval(tick, 15_000);
+    alive.current = true;
+    void refresh();
+    const id = setInterval(() => {
+      if (document.visibilityState === 'visible') void refresh();
+    }, 30_000);
     return () => {
-      cancelled = true;
+      alive.current = false;
       clearInterval(id);
     };
-  }, []);
+  }, [refresh]);
 
   const t = live?.totals ?? totals;
   const n = (live?.nodes ?? nodes) as Array<Record<string, string | number | null>>;
@@ -82,29 +105,49 @@ export function DashboardClient({
 
   return (
     <div className="fade-in flex flex-col gap-5">
-      <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-[11px] uppercase tracking-[0.18em] text-white/35">Overview</p>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-white sm:text-3xl">
-            Welcome back
-          </h1>
-          <p className="mt-1 text-xs text-white/45">{email}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+      <header className="dashboard-hero">
+        <VoxelLandscape className="dashboard-hero-scene" />
+        <div className="dashboard-hero-content flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#c6f36a]/75">Your worlds · your hardware</p>
+            <h1 className="mt-2 text-2xl font-bold tracking-tight text-white sm:text-3xl">Welcome back</h1>
+            <p className="mt-1 text-xs text-white/55">{email}</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
           {latest ? (
             <Badge tone="cyan">
               <RefreshCw className="h-3 w-3" /> Latest BDS {latest.version}
             </Badge>
           ) : (
             <Badge tone="amber">
-              <Info className="h-3 w-3" /> Latest BDS unknown
+              <Info className="h-3 w-3" /> Version unavailable
             </Badge>
           )}
-          <Link href="/servers/new" className="btn-primary !min-h-10 !px-3.5 !py-2 text-xs sm:text-sm">
-            <Plus className="h-4 w-4" /> New server
-          </Link>
+          <button type="button" onClick={() => void refresh()} disabled={refreshing} className="btn-ghost !min-h-10 !px-3.5 !py-2 text-xs sm:text-sm" aria-label="Refresh overview">
+            <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
+            {refreshing ? 'Refreshing…' : 'Refresh'}
+          </button>
+            <Link href="/servers/new" className="btn-primary !min-h-10 !px-3.5 !py-2 text-xs sm:text-sm">
+              <Plus className="h-4 w-4" /> New server
+            </Link>
+          </div>
         </div>
       </header>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs" aria-live="polite">
+        <p className="text-white/45">
+          {refreshing
+            ? 'Updating your overview…'
+            : lastUpdated
+              ? `Updated ${lastUpdated.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`
+              : 'Showing your latest saved overview'}
+        </p>
+        {refreshError ? (
+          <p className="flex items-center gap-1.5 text-amber-200/90">
+            <CircleAlert className="h-3.5 w-3.5" /> Could not refresh. Showing the last available data; try again.
+          </p>
+        ) : null}
+      </div>
 
       {!hasNodes ? (
         <div className="glass flex flex-col items-start gap-3 border-violet-400/25 p-5 sm:flex-row sm:items-center sm:justify-between">

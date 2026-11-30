@@ -28,6 +28,7 @@ export async function POST(request: Request) {
 
   let body: {
     code?: string;
+    pairing_code_id?: string;
     hostname?: string;
     operating_system?: string;
     agent_version?: string;
@@ -46,27 +47,40 @@ export async function POST(request: Request) {
 
   const admin = createAdminClient();
   const codeHash = sha256Hex(code);
+  const pairingId = body.pairing_code_id;
+  if (pairingId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(pairingId)) {
+    return NextResponse.json({ error: 'Invalid pairing code reference' }, { status: 400 });
+  }
+  const pairingQuery = admin.from('pairing_codes').select('*');
+  const { data: pairing } = pairingId
+    ? await pairingQuery.eq('id', pairingId).maybeSingle()
+    : await pairingQuery.eq('code_hash', codeHash).maybeSingle();
 
-  const { data: pairing } = await admin
-    .from('pairing_codes')
-    .select('*')
-    .eq('code_hash', codeHash)
-    .is('claimed_at', null)
-    .is('invalidated_at', null)
-    .maybeSingle();
-
-  if (!pairing) {
+  if (!pairing || pairing.claimed_at || pairing.invalidated_at) {
     return NextResponse.json({ error: 'Pairing code not found or already used' }, { status: 404 });
   }
   if (new Date(pairing.expires_at).getTime() < Date.now()) {
     return NextResponse.json({ error: 'Pairing code expired' }, { status: 410 });
   }
   if ((pairing.attempts ?? 0) >= 5) {
-    await admin
-      .from('pairing_codes')
-      .update({ invalidated_at: new Date().toISOString() })
-      .eq('id', pairing.id);
     return NextResponse.json({ error: 'Too many attempts. Generate a new code.' }, { status: 429 });
+  }
+  if (pairingId && pairing.code_hash !== codeHash) {
+    const { data: attempts, error: attemptError } = await admin.rpc('record_pairing_failure', {
+      p_pairing_code_id: pairing.id,
+    });
+    if (attemptError) {
+      return NextResponse.json({ error: 'Could not validate pairing attempt' }, { status: 500 });
+    }
+    return NextResponse.json(
+      { error: typeof attempts === 'number' && attempts >= 5
+        ? 'Too many attempts. Generate a new code.'
+        : 'Pairing code is incorrect.' },
+      { status: typeof attempts === 'number' && attempts >= 5 ? 429 : 401 },
+    );
+  }
+  if (!isValidPairingCode(code)) {
+    return NextResponse.json({ error: 'Invalid pairing code format' }, { status: 400 });
   }
 
   // Decide the platform before anything is written: it is stored on the node and
@@ -79,6 +93,27 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: platform.error }, { status: 400 });
   }
   const identity = defaultNodeIdentity(platform.platform);
+
+  // Reserve the code with a compare-and-set before creating a node. This makes
+  // concurrent claims single-use even if the same code is submitted twice.
+  const claimTime = new Date().toISOString();
+  const { data: reservation, error: reserveError } = await admin
+    .from('pairing_codes')
+    .update({ claimed_at: claimTime })
+    .eq('id', pairing.id)
+    .eq('code_hash', codeHash)
+    .is('claimed_at', null)
+    .is('invalidated_at', null)
+    .gt('expires_at', claimTime)
+    .or('attempts.is.null,attempts.lt.5')
+    .select('id')
+    .maybeSingle();
+  if (reserveError) {
+    return NextResponse.json({ error: 'Could not reserve pairing code' }, { status: 500 });
+  }
+  if (!reservation) {
+    return NextResponse.json({ error: 'Pairing code is no longer available' }, { status: 409 });
+  }
 
   // Issue the node token (plaintext returned ONCE).
   const token = generateNodeToken();
@@ -94,34 +129,39 @@ export async function POST(request: Request) {
       operating_system: body.operating_system?.trim() || identity.operatingSystem,
       agent_version: body.agent_version ?? null,
       agent_platform: platform.platform,
-      status: 'online',
+      // A pairing claim is not a heartbeat. The device becomes online only
+      // after the first authenticated telemetry request arrives.
+      status: 'offline',
       token_hash: tokenHash,
-      token_created_at: new Date().toISOString(),
+      token_created_at: claimTime,
       pairing_code_id: pairing.id,
-      last_seen_at: new Date().toISOString(),
+      last_seen_at: null,
     })
     .select('*')
     .single();
   if (nodeError || !node) {
+    await admin.from('pairing_codes').update({ claimed_at: null }).eq('id', pairing.id).eq('claimed_at', claimTime);
     return NextResponse.json(
       { error: nodeError?.message ?? 'Failed to register node' },
       { status: 500 },
     );
   }
 
-  await admin
+  const { error: linkError } = await admin
     .from('pairing_codes')
-    .update({
-      claimed_at: new Date().toISOString(),
-      claimed_node_id: node.id,
-    })
-    .eq('id', pairing.id);
-
-  await admin.from('node_tokens').insert({
+    .update({ claimed_node_id: node.id })
+    .eq('id', pairing.id)
+    .eq('claimed_at', claimTime);
+  const { error: tokenError } = await admin.from('node_tokens').insert({
     node_id: node.id,
     token_hash: tokenHash,
     label: 'agent',
   });
+  if (linkError || tokenError) {
+    await admin.from('nodes').delete().eq('id', node.id);
+    await admin.from('pairing_codes').update({ claimed_at: null, claimed_node_id: null }).eq('id', pairing.id).eq('claimed_at', claimTime);
+    return NextResponse.json({ error: 'Could not finalize device pairing' }, { status: 500 });
+  }
 
   await admin.from('node_events').insert({
     node_id: node.id,
@@ -142,5 +182,5 @@ export async function POST(request: Request) {
     node_id: node.id,
     token,
     message: 'Store this token in the agent config now. It will not be shown again.',
-  });
+  }, { headers: { 'Cache-Control': 'no-store' } });
 }

@@ -16,28 +16,13 @@ export async function GET(request: Request) {
   if (error) return error;
 
   const admin = createAdminClient();
-  const { data: pending, error: fetchError } = await admin
-    .from('node_commands')
-    .select('*')
-    .eq('node_id', node.id)
-    .eq('status', 'pending')
-    .order('created_at', { ascending: true })
-    .limit(5);
-  if (fetchError) {
-    return NextResponse.json({ error: fetchError.message }, { status: 500 });
+  const { data: claimed, error: claimError } = await admin.rpc('claim_node_commands', {
+    p_node_id: node.id,
+    p_limit: 5,
+  });
+  if (claimError) {
+    return NextResponse.json({ error: 'Could not claim pending commands' }, { status: 500 });
   }
 
-  const claimed = [];
-  for (const cmd of pending ?? []) {
-    const { data: updated, error: claimError } = await admin
-      .from('node_commands')
-      .update({ status: 'claimed', claimed_at: new Date().toISOString() })
-      .eq('id', cmd.id)
-      .eq('status', 'pending')
-      .select('*')
-      .maybeSingle();
-    if (!claimError && updated) claimed.push(updated);
-  }
-
-  return NextResponse.json({ commands: claimed });
+  return NextResponse.json({ commands: claimed ?? [] });
 }

@@ -59,6 +59,8 @@ export async function discoverLatestBdsVersion(
     const res = await fetch(DOWNLOAD_PAGE, {
       headers: { 'User-Agent': 'OGHOST/0.1 (+https://github.com/)' },
       next: { revalidate: 3600 },
+      // Version discovery must never hold the dashboard or an action hostage.
+      signal: AbortSignal.timeout(4_000),
     });
     if (!res.ok) return null;
     const html = await res.text();

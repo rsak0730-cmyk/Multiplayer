@@ -2,12 +2,10 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { UserPlus, Loader2, AlertCircle, Eye, EyeOff } from 'lucide-react';
 import { withAuthTimeout } from '@/lib/auth-request';
 
 export default function SignupPage() {
-  const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -42,8 +40,7 @@ export default function SignupPage() {
         return;
       }
 
-      router.replace('/dashboard');
-      router.refresh();
+      window.location.replace('/dashboard');
     } catch (error) {
       setErrorText(
         error instanceof Error
@@ -56,7 +53,7 @@ export default function SignupPage() {
   }
 
   return (
-    <div className="glass fade-in p-6 sm:p-7">
+    <div className="glass auth-card fade-in p-6 sm:p-7">
       <h1 className="text-xl font-bold text-white">Create your account</h1>
       <p className="mt-1 text-xs leading-relaxed text-white/45">
         Free forever. You bring the Windows machine; OG HOST brings the control panel.

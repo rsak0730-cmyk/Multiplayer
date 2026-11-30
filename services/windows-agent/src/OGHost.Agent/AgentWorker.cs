@@ -20,6 +20,7 @@ public sealed class AgentWorker : BackgroundService
     private readonly ControlPlaneClient _client;
     private readonly HardwareMonitor _hardware;
     private readonly CommandDispatcher _dispatcher;
+    private readonly CommandResultOutbox _resultOutbox;
     private readonly ServerProcessManager _processes;
     private readonly BdsInstaller _installer;
     private readonly NetworkManager _network;
@@ -31,6 +32,7 @@ public sealed class AgentWorker : BackgroundService
         ControlPlaneClient client,
         HardwareMonitor hardware,
         CommandDispatcher dispatcher,
+        CommandResultOutbox resultOutbox,
         ServerProcessManager processes,
         BdsInstaller installer,
         NetworkManager network,
@@ -40,6 +42,7 @@ public sealed class AgentWorker : BackgroundService
         _client = client;
         _hardware = hardware;
         _dispatcher = dispatcher;
+        _resultOutbox = resultOutbox;
         _processes = processes;
         _installer = installer;
         _network = network;
@@ -52,6 +55,13 @@ public sealed class AgentWorker : BackgroundService
         _logger.LogInformation("Data directory: {Dir}", _config.Options.DataDirectory);
 
         await _config.LoadAsync(stoppingToken);
+
+        if (!ControlPlaneUrlPolicy.IsAllowed(_config.Options.ControlPlaneUrl))
+        {
+            _logger.LogCritical(
+                "ControlPlaneUrl must be an absolute HTTPS URL. Plain HTTP is allowed only for localhost development; refusing to send credentials.");
+            return;
+        }
 
         if (!_config.IsPaired)
         {
@@ -117,6 +127,7 @@ public sealed class AgentWorker : BackgroundService
         _config.Options.NodeToken = result.Token;
         // The code is single-use; clear it so a restart cannot replay it.
         _config.Options.PairingCode = null;
+        _config.Options.PairingCodeId = null;
         await _config.SaveAsync(ct);
 
         _logger.LogInformation("Paired successfully as node {NodeId}", result.NodeId);
@@ -179,7 +190,8 @@ public sealed class AgentWorker : BackgroundService
                 _logger.LogDebug(ex, "Heartbeat failed (attempt {N})", _consecutiveFailures);
             }
 
-            try { await Task.Delay(interval, ct); }
+            var retryDelay = ReconnectBackoff.Delay(_consecutiveFailures, interval, TimeSpan.FromMinutes(2));
+            try { await Task.Delay(retryDelay, ct); }
             catch (OperationCanceledException) { break; }
         }
     }
@@ -274,11 +286,14 @@ public sealed class AgentWorker : BackgroundService
     private async Task PollLoopAsync(CancellationToken ct)
     {
         var interval = TimeSpan.FromSeconds(Math.Max(1, _config.Options.PollIntervalSeconds));
+        var consecutiveFailures = 0;
         while (!ct.IsCancellationRequested)
         {
             try
             {
+                await FlushCommandResultsAsync(ct);
                 var commands = await _client.PollCommandsAsync(ct);
+                consecutiveFailures = 0;
                 foreach (var command in commands)
                 {
                     // Long-running work (install, update, backup) must not block
@@ -292,10 +307,12 @@ public sealed class AgentWorker : BackgroundService
             }
             catch (Exception ex)
             {
-                _logger.LogDebug(ex, "Command poll failed; retrying");
+                consecutiveFailures++;
+                _logger.LogDebug(ex, "Command poll failed (consecutive failures: {Count}); retrying", consecutiveFailures);
             }
 
-            try { await Task.Delay(interval, ct); }
+            var retryDelay = ReconnectBackoff.Delay(consecutiveFailures, interval, TimeSpan.FromSeconds(60));
+            try { await Task.Delay(retryDelay, ct); }
             catch (OperationCanceledException) { break; }
         }
 
@@ -303,6 +320,18 @@ public sealed class AgentWorker : BackgroundService
         // Stop servers safely rather than leaving orphaned processes.
         _logger.LogInformation("Agent stopping; shutting down managed servers safely…");
         await _processes.StopAllAsync(CancellationToken.None);
+    }
+
+    private async Task FlushCommandResultsAsync(CancellationToken ct)
+    {
+        var pending = await _resultOutbox.ReadPendingAsync(ct);
+        foreach (var (path, item) in pending.Take(5))
+        {
+            var delivered = await _client.ReportResultAsync(
+                item.CommandId, item.Success, item.Result, item.Error, ct);
+            if (!delivered) break;
+            await _resultOutbox.AcknowledgeAsync(path, ct);
+        }
     }
 
     // ------------------------------------------------------------------

@@ -30,6 +30,7 @@ public sealed record HeartbeatServer(
 
 public sealed record PairingClaimRequest(
     [property: JsonPropertyName("code")] string Code,
+    [property: JsonPropertyName("pairing_code_id")] string? PairingCodeId,
     [property: JsonPropertyName("hostname")] string Hostname,
     [property: JsonPropertyName("operating_system")] string OperatingSystem,
     [property: JsonPropertyName("agent_version")] string AgentVersion);

@@ -2,14 +2,16 @@
 
 import { useState, Suspense } from 'react';
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'next/navigation';
 import { LogIn, Loader2, AlertCircle, Eye, EyeOff } from 'lucide-react';
 import { withAuthTimeout } from '@/lib/auth-request';
 
 function LoginForm() {
-  const router = useRouter();
   const params = useSearchParams();
-  const next = params.get('next') ?? '/dashboard';
+  const requestedNext = params.get('next');
+  const next = requestedNext?.startsWith('/') && !requestedNext.startsWith('//')
+    ? requestedNext
+    : '/dashboard';
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -39,8 +41,7 @@ function LoginForm() {
         setErrorText(typeof result.error === 'string' ? result.error : 'Sign-in failed. Please check your details and try again.');
         return;
       }
-      router.replace(next);
-      router.refresh();
+      window.location.replace(next);
     } catch (error) {
       setErrorText(
         error instanceof Error
@@ -53,7 +54,7 @@ function LoginForm() {
   }
 
   return (
-    <div className="glass fade-in p-6 sm:p-7">
+    <div className="glass auth-card fade-in p-6 sm:p-7">
       <h1 className="text-xl font-bold text-white">Welcome back</h1>
       <p className="mt-1 text-xs leading-relaxed text-white/45">
         Sign in to manage your nodes and Minecraft Bedrock servers.
